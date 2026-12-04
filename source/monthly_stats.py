@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from activity_stats import ACTIVITY_DAILY_DICT, TimeStat, beautify_name
-from stats_reports import aggregate_and_show_data
+from .activity_stats import ACTIVITY_DAILY_DICT, TimeStat, beautify_name
+from .project_paths import DATA_DIR
+from .stats_reports import aggregate_and_show_data
 
 MONTH = input("What's the month??")
 FILE_PATH = str(Path.home() / "Desktop" / MONTH)
@@ -35,7 +36,7 @@ def read_data(file_path=FILE_PATH):
 
 
 def write_data_dict_to_csv(all_data: ACTIVITY_DAILY_DICT):
-    with open("temp.csv", "a", newline="") as file:
+    with open(DATA_DIR / "temp.csv", "a", newline="") as file:
         writer = csv.writer(file)
         for activity_name, activity_stat in all_data.items():
             writer.writerow(["ytd", "2025-06-30", activity_name, activity_stat.__str__()])

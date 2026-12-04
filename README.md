@@ -1,14 +1,14 @@
 # 时间统计
 
-在存放活动 CSV 的项目目录运行 `daily_stats.py`。脚本使用 Python 3.10 或更高版本。依赖写在 `requirements.txt`，已有的虚拟环境可以用 `python -m pip install -r requirements.txt` 安装。
+从项目根目录运行下方命令。程序放在 `source/`，活动、睡眠和历史周统计 CSV 放在 `data/`，由 Git 忽略。脚本使用 Python 3.10 或更高版本。依赖写在 `requirements.txt`，已有的虚拟环境可以用 `python -m pip install -r requirements.txt` 安装。
 
 ```sh
-uv run --no-project --with-requirements requirements.txt python daily_stats.py
+uv run --no-project --with-requirements requirements.txt python -m source.daily_stats
 ```
 
 ## 活动分类
 
-在 `activity_config.yaml` 修改活动分类、计入合计的规则和名称格式。方括号里的条目用逗号隔开，每行可以放多个条目。以 `#` 开头的说明可以写在各组旁边。
+在 `source/activity_config.yaml` 修改活动分类、计入合计的规则和名称格式。方括号里的条目用逗号隔开，每行可以放多个条目。以 `#` 开头的说明可以写在各组旁边。
 
 ## 同步周表到 Notion
 
@@ -19,5 +19,5 @@ uv run --no-project --with-requirements requirements.txt python daily_stats.py
 如果同步失败，可以在配置好连接后重试指定的一周。
 
 ```sh
-uv run --no-project --with-requirements requirements.txt python daily_stats.py --sync-week 2026-W49
+uv run --no-project --with-requirements requirements.txt python -m source.daily_stats --sync-week 2026-W49
 ```

@@ -1,11 +1,12 @@
+import collections
 import csv
-
 from datetime import datetime, timedelta
 from typing import List
-import collections
+
+from .project_paths import DATA_DIR
 
 CURRENT_YEAR = 2025
-LOG_FILE = f"sleep-wakeup-{CURRENT_YEAR}.csv"
+LOG_FILE = DATA_DIR / f"sleep-wakeup-{CURRENT_YEAR}.csv"
 
 
 class WakeupSleepTime:

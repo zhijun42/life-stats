@@ -2,7 +2,8 @@ import collections
 import csv
 from datetime import date, datetime, timedelta
 
-from activity_stats import ACTIVITY_DAILY_DICT, ACTIVITY_NAME, TimeStat, beautify_name
+from .activity_stats import ACTIVITY_DAILY_DICT, ACTIVITY_NAME, TimeStat, beautify_name
+from .project_paths import DATA_DIR
 
 CURRENT_YEAR = 2026
 ALL_YEARS = [2025, 2026]
@@ -10,11 +11,11 @@ DATA_PER_DAY = dict[str, ACTIVITY_DAILY_DICT]
 
 
 def get_log_file(year: int = CURRENT_YEAR):
-    return f"activity_log-{year}.csv"
+    return DATA_DIR / f"activity_log-{year}.csv"
 
 
 def get_weekly_agg_file(year: int = CURRENT_YEAR):
-    return f"weekly_aggregation_{year}.csv"
+    return DATA_DIR / f"weekly_aggregation_{year}.csv"
 
 
 def append_activity(day: date, activity: str, duration: TimeStat) -> None:

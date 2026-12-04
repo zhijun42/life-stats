@@ -2,10 +2,10 @@ import argparse
 import re
 from datetime import date, datetime, timedelta
 
-from activity_log import append_activity, read_week
-from activity_stats import TimeStat, activity_name_for_entry, aggregate_data
-from notion_weekly import NotionError, NotionWeekly, weekly_table_rows
-from stats_reports import rank_daily, show_month, show_weekly_aggregate_and_breakdown, show_weeks, show_ytd
+from .activity_log import append_activity, read_week
+from .activity_stats import TimeStat, activity_name_for_entry, aggregate_data
+from .notion_weekly import NotionError, NotionWeekly, weekly_table_rows
+from .stats_reports import rank_daily, show_month, show_weekly_aggregate_and_breakdown, show_weeks, show_ytd
 
 DONES = ["", "done", "q", "exit", "quit"]
 

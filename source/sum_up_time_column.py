@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from activity_stats import TimeStat
+from .activity_stats import TimeStat
 
 FILE_PATH = Path.home() / "Desktop" / "temp.csv"
 

@@ -9,10 +9,8 @@ from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-import activity_log
-import daily_stats
-import notion_weekly
-from notion_weekly import NotionError, NotionWeekly, cell_text, rich_text, weekly_table_rows
+from source import activity_log, daily_stats, notion_weekly
+from source.notion_weekly import NotionError, NotionWeekly, cell_text, rich_text, weekly_table_rows
 
 
 class NotionPage(NotionWeekly):

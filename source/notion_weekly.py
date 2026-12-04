@@ -4,15 +4,16 @@ import re
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import date, timedelta
 from itertools import zip_longest
-from pathlib import Path
 from time import sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from uuid import UUID
 
+from .project_paths import PROJECT_ROOT
+
 NOTION_VERSION = "2026-12-01"
-LOCAL_SETTINGS = Path(__file__).with_name(".notion.local.json")
+LOCAL_SETTINGS = PROJECT_ROOT / ".notion.local.json"
 TOTAL = "综合合计"
 WEEK_HEADING = re.compile(r"^第\s*(\d+)\s*周\s+(\d+)\.(\d+)\s*[~～〜–—-]\s*(\d+)\.(\d+)(?!\d)")
 

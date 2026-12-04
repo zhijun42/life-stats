@@ -1,8 +1,8 @@
 from datetime import date
 from typing import Dict, Tuple
 
-from activity_log import ALL_YEARS, CURRENT_YEAR, read_2025_weekly_aggregate, read_all_data, read_week
-from activity_stats import ACTIVITY_DAILY_DICT, TimeStat, aggregate_data
+from .activity_log import ALL_YEARS, CURRENT_YEAR, read_2025_weekly_aggregate, read_all_data, read_week
+from .activity_stats import ACTIVITY_DAILY_DICT, TimeStat, aggregate_data
 
 
 def aggregate_and_show_data(
