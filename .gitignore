@@ -9,6 +9,7 @@
 .notion.local.json
 .idea/
 .venv/
+/node_modules/
 /bin/
 /include/
 /lib/

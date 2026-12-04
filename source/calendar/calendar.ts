@@ -1,0 +1,375 @@
+(() => {
+  type View = "text" | "time";
+  type MonthCategory = "study" | "reading" | "total" | "skip";
+
+  interface Activity {
+    name: string;
+    duration: string;
+  }
+
+  interface ActivityStatistics {
+    activities: Activity[];
+    total: string;
+  }
+
+  interface CalendarDay extends ActivityStatistics {
+    content: string;
+  }
+
+  interface MonthStatistics {
+    study: ActivityStatistics;
+    reading: ActivityStatistics;
+    total: string;
+    other: ActivityStatistics;
+    skip: ActivityStatistics;
+  }
+
+  interface CalendarData {
+    days: Record<string, CalendarDay>;
+    months: Record<string, MonthStatistics | null>;
+  }
+
+  const monthTitle = document.getElementById("month-title")!;
+  const monthButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".month-stat"), (button) => ({
+    button,
+    category: button.dataset.category as MonthCategory,
+    label: button.querySelector(".month-stat-label")!.textContent!,
+    value: button.querySelector(".month-value")!,
+  }));
+  const monthStatsMessage = document.getElementById("month-stats-message")!;
+  const grid = document.getElementById("month-grid")!;
+  const calendar = grid.closest<HTMLElement>(".calendar")!;
+  const popover = document.getElementById("day-popover")!;
+  const detailsTitle = document.getElementById("day-title")!;
+  const details = document.getElementById("day-content")!;
+  const textButton = document.getElementById("show-text")!;
+  const timeButton = document.getElementById("show-time")!;
+  const { days: records, months }: CalendarData = JSON.parse(
+    document.getElementById("calendar-data")!.textContent!,
+  );
+  const emptyDay: CalendarDay = { content: "", activities: [], total: "" };
+  const recordedDates = Object.keys(records).sort();
+  const monthFormatter = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const dayFormatter = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+    timeZone: "UTC",
+  });
+  const today = new Date();
+  const latestRecord = recordedDates.at(-1);
+  const locationState = new URLSearchParams(window.location.hash.slice(1));
+  const requestedMonth = locationState.get("month") ?? "";
+  const initialMonth = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(requestedMonth)
+    ? requestedMonth
+    : latestRecord?.slice(0, 7);
+  let month = initialMonth
+    ? new Date(`${initialMonth}-01T00:00:00Z`)
+    : new Date(Date.UTC(today.getFullYear(), today.getMonth(), 1));
+  let view: View = locationState.get("view") === "time" ? "time" : "text";
+  let popoverOwner: HTMLButtonElement | null = null;
+  let closeTimer: number | undefined;
+  let fitFrame: number | undefined;
+  const resizer = new CalendarResizer(calendar, () => {
+    hidePopover();
+    scheduleFit();
+  });
+
+  function dateKey(day: Date): string {
+    return day.toISOString().slice(0, 10);
+  }
+
+  function textElement<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    text: string,
+    className: string,
+  ): HTMLElementTagNameMap[K] {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  function appendActivity(parent: HTMLElement, activity: Activity): void {
+    parent.append(
+      textElement("span", activity.name, "activity-name"),
+      textElement("span", activity.duration, "activity-time"),
+    );
+  }
+
+  function activityDetails(record: ActivityStatistics, totalLabel: string): HTMLElement[] {
+    if (!record.activities.length) return [textElement("p", "本月没有此类记录。", "empty-message")];
+    const list = document.createElement("ul");
+    list.className = "activity-list";
+    for (const activity of record.activities) {
+      const row = document.createElement("li");
+      appendActivity(row, activity);
+      list.append(row);
+    }
+    const total = document.createElement("p");
+    total.className = "day-total";
+    appendActivity(total, { name: totalLabel, duration: record.total });
+    return [list, total];
+  }
+
+  function positionPopover(button: HTMLButtonElement, preferBelow: boolean): void {
+    const gap = 8;
+    const margin = 12;
+    const anchor = button.getBoundingClientRect();
+    const { width, height } = popover.getBoundingClientRect();
+    const right = window.innerWidth - margin;
+    const bottom = window.innerHeight - margin;
+    const below = anchor.bottom + gap;
+    const above = anchor.top - gap - height;
+    let left = anchor.left;
+    let top = below;
+
+    if (!preferBelow) {
+      const fitsOnRight = anchor.right + gap + width <= right;
+      const fitsOnLeft = anchor.left - gap - width >= margin;
+      if (fitsOnRight || fitsOnLeft) {
+        left = fitsOnRight ? anchor.right + gap : anchor.left - gap - width;
+        top = height <= bottom - margin ? Math.min(anchor.top, bottom - height) : anchor.top;
+      } else if (below + height > bottom && above >= margin) {
+        top = above;
+      }
+    }
+    popover.style.left = `${window.scrollX + Math.max(margin, Math.min(left, right - width))}px`;
+    popover.style.top = `${window.scrollY + Math.max(margin, top)}px`;
+  }
+
+  function cancelClose(): void {
+    window.clearTimeout(closeTimer);
+    closeTimer = undefined;
+  }
+
+  function hidePopover(): void {
+    cancelClose();
+    popoverOwner?.removeAttribute("aria-describedby");
+    popoverOwner = null;
+    popover.hidden = true;
+  }
+
+  function closeSoon(): void {
+    if (closeTimer === undefined) closeTimer = window.setTimeout(hidePopover, 160);
+  }
+
+  function showPopover(
+    button: HTMLButtonElement,
+    title: string,
+    content: () => HTMLElement[],
+    preferBelow = false,
+  ): void {
+    if (resizer.dragging) return;
+    cancelClose();
+    if (popoverOwner === button) return;
+    hidePopover();
+    popoverOwner = button;
+    detailsTitle.textContent = title;
+    details.replaceChildren(...content());
+    popover.hidden = false;
+    button.setAttribute("aria-describedby", popover.id);
+    positionPopover(button, preferBelow);
+  }
+
+  function bindPopover(button: HTMLButtonElement, show: () => void): void {
+    button.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "touch" && fitFrame === undefined) show();
+    });
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show();
+    });
+    button.addEventListener("blur", () => {
+      if (popoverOwner === button) closeSoon();
+    });
+    button.addEventListener("click", show);
+  }
+
+  function fitExcerpt(excerpt: HTMLElement, availableHeight: number): boolean {
+    excerpt.style.removeProperty("-webkit-line-clamp");
+    const lineHeight = Number.parseFloat(getComputedStyle(excerpt).lineHeight);
+    const lines = Math.max(1, Math.floor((availableHeight + 0.25) / lineHeight));
+    const truncated = excerpt.getBoundingClientRect().height > lines * lineHeight + 0.5;
+    if (truncated) excerpt.style.setProperty("-webkit-line-clamp", String(lines));
+    return truncated;
+  }
+
+  function fitActivities(body: HTMLElement, preview: HTMLElement): boolean {
+    const rows = Array.from(preview.querySelectorAll<HTMLElement>(".activity-preview-row"));
+    const gap = Number.parseFloat(getComputedStyle(preview).rowGap);
+    const availableHeight = preview.getBoundingClientRect().height;
+    let requiredHeight = -gap;
+    let truncated = false;
+    for (const row of rows) {
+      row.hidden = false;
+      requiredHeight += row.getBoundingClientRect().height + gap;
+      row.hidden = requiredHeight > availableHeight + 0.5;
+      truncated ||= row.hidden;
+    }
+    for (const text of body.querySelectorAll<HTMLElement>(".activity-name, .activity-time")) {
+      truncated ||= text.scrollWidth > text.clientWidth;
+    }
+    return truncated;
+  }
+
+  function fitDays(): void {
+    for (const day of grid.querySelectorAll<HTMLButtonElement>(".day")) {
+      const body = day.querySelector<HTMLElement>(".day-body")!;
+      const excerpt = body.querySelector<HTMLElement>(".excerpt");
+      const activities = body.querySelector<HTMLElement>(".activity-preview");
+      const indicator = day.querySelector<HTMLElement>(".day-overflow")!;
+      const truncated = excerpt
+        ? fitExcerpt(excerpt, body.getBoundingClientRect().height)
+        : activities !== null && fitActivities(body, activities);
+      day.dataset.truncated = String(truncated);
+      day.tabIndex = truncated ? 0 : -1;
+      indicator.hidden = !activities || !truncated;
+    }
+    if (popoverOwner?.dataset.truncated === "false") hidePopover();
+  }
+
+  function scheduleFit(): void {
+    if (fitFrame !== undefined) return;
+    fitFrame = window.requestAnimationFrame(() => {
+      fitFrame = undefined;
+      fitDays();
+    });
+  }
+
+  function dayCell(day: Date): HTMLButtonElement {
+    const key = dateKey(day);
+    const record = records[key] ?? emptyDay;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "day";
+    button.dataset.date = key;
+    button.dataset.empty = String(!record.content && !record.activities.length);
+    bindPopover(button, () => {
+      if (button.dataset.truncated !== "true") {
+        hidePopover();
+        return;
+      }
+      showPopover(button, dayFormatter.format(day), () => view === "text"
+        ? [textElement("p", record.content, "full-note")]
+        : activityDetails(record, "当日合计"));
+    });
+
+    const heading = document.createElement("span");
+    heading.className = "day-heading";
+    const indicator = textElement("span", "…", "day-overflow");
+    indicator.hidden = true;
+    indicator.setAttribute("aria-hidden", "true");
+    heading.append(textElement("span", String(day.getUTCDate()), "day-number"), indicator);
+    const body = document.createElement("span");
+    body.className = "day-body";
+    button.append(heading, body);
+
+    if (view === "text") {
+      if (record.content) {
+        body.append(textElement("span", record.content, "excerpt"));
+      } else if (record.activities.length) {
+        body.append(textElement("span", "有时间统计", "availability"));
+      }
+    } else if (record.activities.length) {
+      const preview = document.createElement("span");
+      preview.className = "activity-preview";
+      for (const activity of record.activities) {
+        const row = document.createElement("span");
+        row.className = "activity-preview-row";
+        appendActivity(row, activity);
+        preview.append(row);
+      }
+      const total = document.createElement("span");
+      total.className = "cell-total";
+      appendActivity(total, { name: "合计", duration: record.total });
+      body.classList.add("timed");
+      body.append(preview, total);
+    } else if (record.content) {
+      body.append(textElement("span", "有文字记录", "availability"));
+    }
+    button.setAttribute("aria-label", dayFormatter.format(day));
+    return button;
+  }
+
+  function renderMonth(): void {
+    const year = month.getUTCFullYear();
+    const monthIndex = month.getUTCMonth();
+    const monthKey = dateKey(month).slice(0, 7);
+    const fragment = `#month=${monthKey}&view=${view}`;
+    if (window.location.hash !== fragment) history.replaceState(null, "", fragment);
+    textButton.setAttribute("aria-pressed", String(view === "text"));
+    timeButton.setAttribute("aria-pressed", String(view === "time"));
+    monthTitle.textContent = monthFormatter.format(month).toUpperCase();
+    const totals = months[monthKey];
+    for (const { button, category, value } of monthButtons) {
+      const statistic = totals?.[category];
+      value.textContent = typeof statistic === "string" ? statistic : (statistic?.total ?? "—");
+      button.disabled = statistic === undefined;
+    }
+    monthStatsMessage.hidden = totals !== null;
+    const leading = (month.getUTCDay() + 6) % 7;
+    const days = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+    const totalCells = Math.ceil((leading + days) / 7) * 7;
+    const cells = document.createDocumentFragment();
+    for (let index = 0; index < totalCells; index++) {
+      const day = index - leading + 1;
+      if (day >= 1 && day <= days) {
+        cells.append(dayCell(new Date(Date.UTC(year, monthIndex, day))));
+      } else {
+        const padding = document.createElement("span");
+        padding.className = "day-padding";
+        padding.setAttribute("aria-hidden", "true");
+        cells.append(padding);
+      }
+    }
+    hidePopover();
+    grid.replaceChildren(cells);
+    resizer.setWeeks(totalCells / 7);
+  }
+
+  function moveMonth(offset: number): void {
+    month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + offset, 1));
+    renderMonth();
+  }
+
+  function setView(next: View): void {
+    if (view === next) return;
+    view = next;
+    renderMonth();
+  }
+
+  document.getElementById("previous-month")!.addEventListener("click", () => moveMonth(-1));
+  document.getElementById("next-month")!.addEventListener("click", () => moveMonth(1));
+  textButton.addEventListener("click", () => setView("text"));
+  timeButton.addEventListener("click", () => setView("time"));
+  for (const { button, category, label } of monthButtons) {
+    bindPopover(button, () => {
+      const totals = months[dateKey(month).slice(0, 7)];
+      const statistic = category === "total" ? totals?.other : totals?.[category];
+      if (statistic) {
+        const subtotalLabel = category === "total" ? "其他项目小计" : "本月合计";
+        showPopover(button, `${monthTitle.textContent} · ${label}`,
+          () => activityDetails(statistic, subtotalLabel), true);
+      }
+    });
+  }
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch" || !popoverOwner || !(event.target instanceof Node)) return;
+    if (popoverOwner.contains(event.target) || popover.contains(event.target)) cancelClose();
+    else closeSoon();
+  });
+  calendar.addEventListener("scroll", hidePopover);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !resizer.cancel()) hidePopover();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (target instanceof Node && !popover.contains(target) && !popoverOwner?.contains(target)) hidePopover();
+  });
+  renderMonth();
+})();

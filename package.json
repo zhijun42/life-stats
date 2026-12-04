@@ -1,0 +1,11 @@
+{
+  "name": "life-stats",
+  "private": true,
+  "scripts": {
+    "calendar:build": "tsc --project source/calendar/tsconfig.json",
+    "calendar": "npm run calendar:build && uv run --no-project --with-requirements requirements.txt python -m source.calendar_view"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}
