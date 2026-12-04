@@ -102,10 +102,3 @@ def read_2025_weekly_aggregate():
             total_time_stat.process(total_time)
             all_weekly_data[int(iso_week)] = (study_time_stat, total_time_stat)
     return all_weekly_data
-
-
-def append_weekly_aggregate(
-    week: int, monday: date, sunday: date, study: TimeStat, total: TimeStat
-) -> None:
-    with open(get_weekly_agg_file(), "a", newline="") as file:
-        csv.writer(file).writerow([week, monday, sunday, str(study), str(total)])

@@ -17,5 +17,3 @@
 __pycache__/
 .ruff_cache/
 .DS_Store
-.day-status.sqlite3*
-.notion-sync.sqlite3*

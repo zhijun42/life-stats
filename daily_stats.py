@@ -2,7 +2,7 @@ import argparse
 import re
 from datetime import date, datetime, timedelta
 
-from activity_log import CURRENT_YEAR, append_activity, append_weekly_aggregate, read_week
+from activity_log import append_activity, read_week
 from activity_stats import TimeStat, activity_name_for_entry, aggregate_data
 from notion_weekly import NotionError, NotionWeekly, weekly_table_rows
 from stats_reports import rank_daily, show_month, show_weekly_aggregate_and_breakdown, show_weeks, show_ytd
@@ -67,32 +67,6 @@ def sync_week(iso_year: int, iso_week: int) -> bool:
     return True
 
 
-# 一次性函数，这个只是用来登记今年6月30日之前的每周的综合合计，把Word文档搬运过来。
-# 在这个操作过程中，我发现之前的Word都没有统计「电影」项目，于是顺带修正了。
-def save_weekly_aggregate():
-    while True:
-        iso_week = input("Which week?").strip()
-        if not iso_week:
-            break
-        iso_week = int(iso_week)
-        iso_year = input("Which year?").strip()
-        if not iso_year:
-            iso_year = CURRENT_YEAR
-
-        added_time = input("How much study time?").strip()
-        if not added_time:
-            continue
-        study_time = TimeStat()
-        study_time.process(added_time)
-
-        added_time = input("How much total time?").strip()
-        total_time = TimeStat()
-        total_time.process(added_time)
-        week_monday = date.fromisocalendar(iso_year, iso_week, 1)
-        week_sunday = date.fromisocalendar(iso_year, iso_week, 7)
-        append_weekly_aggregate(iso_week, week_monday, week_sunday, study_time, total_time)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Record and summarize daily activity.")
     parser.add_argument(
@@ -127,9 +101,6 @@ def main() -> int:
             show_month(int(month))
         elif command in ["y", "year", "ytd"]:
             show_ytd()
-        # 我们几乎不会用到这个功能
-        elif command in ["save_week"]:
-            save_weekly_aggregate()
     print("Just keep going, buddy")
     return 0
 
