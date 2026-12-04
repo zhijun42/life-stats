@@ -1,6 +1,7 @@
 import argparse
 import re
 from datetime import date, datetime, timedelta
+from importlib import import_module
 
 from .activity_log import append_activity, read_month, read_week
 from .activity_stats import TimeStat, activity_name_for_entry, aggregate_data
@@ -34,7 +35,7 @@ def run_daily():
         if activity_name in DONES:
             break
 
-        added_time = input("How much time?").strip()
+        added_time = input("How much time? ").strip()
         if not added_time:
             continue
         time_stat = TimeStat()
@@ -118,6 +119,11 @@ def main() -> int:
             parser.error(str(error))
         return 0 if sync_month(month) else 1
 
+    try:
+        # Loading readline lets CPython edit input lines independently of the terminal erase character.
+        import_module("readline")
+    except ImportError:
+        pass
     run_daily()
     while True:
         command = input("What's next > ")
