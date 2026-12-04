@@ -12,9 +12,7 @@
     total: string;
   }
 
-  interface CalendarDay extends ActivityStatistics {
-    content: string;
-  }
+  interface CalendarDay extends ActivityStatistics, CalendarDiaryText {}
 
   interface MonthStatistics {
     study: ActivityStatistics;
@@ -47,7 +45,9 @@
   const { days: records, months }: CalendarData = JSON.parse(
     document.getElementById("calendar-data")!.textContent!,
   );
-  const emptyDay: CalendarDay = { content: "", activities: [], total: "" };
+  const emptyDay: CalendarDay = {
+    content: "", highlights: [], activities: [], total: "",
+  };
   const recordedDates = Object.keys(records).sort();
   const monthFormatter = new Intl.DateTimeFormat("en-US", {
     month: "short",
@@ -72,9 +72,15 @@
     ? new Date(`${initialMonth}-01T00:00:00Z`)
     : new Date(Date.UTC(today.getFullYear(), today.getMonth(), 1));
   let view: View = locationState.get("view") === "time" ? "time" : "text";
-  let popoverOwner: HTMLButtonElement | null = null;
+  let popoverOwner: HTMLElement | null = null;
   let closeTimer: number | undefined;
   let fitFrame: number | undefined;
+  const editor = document.body.dataset.editable === "true"
+    ? new CalendarDiaryEditor(updateDiary, () => {
+      hidePopover();
+      scheduleFit();
+    })
+    : null;
   const resizer = new CalendarResizer(calendar, () => {
     hidePopover();
     scheduleFit();
@@ -117,7 +123,7 @@
     return [list, total];
   }
 
-  function positionPopover(button: HTMLButtonElement, preferBelow: boolean): void {
+  function positionPopover(button: HTMLElement, preferBelow: boolean): void {
     const gap = 8;
     const margin = 12;
     const anchor = button.getBoundingClientRect();
@@ -160,12 +166,12 @@
   }
 
   function showPopover(
-    button: HTMLButtonElement,
+    button: HTMLElement,
     title: string,
     content: () => HTMLElement[],
     preferBelow = false,
   ): void {
-    if (resizer.dragging) return;
+    if (resizer.dragging || document.activeElement?.classList.contains("diary-content")) return;
     cancelClose();
     if (popoverOwner === button) return;
     hidePopover();
@@ -188,6 +194,17 @@
       if (popoverOwner === button) closeSoon();
     });
     button.addEventListener("click", show);
+  }
+
+  function diaryExcerpt(record: CalendarDiaryText): HTMLElement {
+    const excerpt = textElement("span", "", "excerpt");
+    renderDiaryText(excerpt, record);
+    return excerpt;
+  }
+
+  function updateDiary(key: string, text: CalendarDiaryText): void {
+    records[key] = { ...(records[key] ?? emptyDay), ...text };
+    scheduleFit();
   }
 
   function fitExcerpt(excerpt: HTMLElement, availableHeight: number): boolean {
@@ -218,17 +235,17 @@
   }
 
   function fitDays(): void {
-    for (const day of grid.querySelectorAll<HTMLButtonElement>(".day")) {
+    for (const day of grid.querySelectorAll<HTMLElement>(".day")) {
       const body = day.querySelector<HTMLElement>(".day-body")!;
       const excerpt = body.querySelector<HTMLElement>(".excerpt");
       const activities = body.querySelector<HTMLElement>(".activity-preview");
-      const indicator = day.querySelector<HTMLElement>(".day-overflow")!;
-      const truncated = excerpt
+      const indicator = day.querySelector<HTMLElement>(".day-overflow");
+      const truncated = excerpt && !day.classList.contains("editing")
         ? fitExcerpt(excerpt, body.getBoundingClientRect().height)
         : activities !== null && fitActivities(body, activities);
       day.dataset.truncated = String(truncated);
-      day.tabIndex = truncated ? 0 : -1;
-      indicator.hidden = !activities || !truncated;
+      if (day instanceof HTMLButtonElement) day.tabIndex = truncated ? 0 : -1;
+      if (indicator) indicator.hidden = !activities || !truncated;
     }
     if (popoverOwner?.dataset.truncated === "false") hidePopover();
   }
@@ -241,23 +258,39 @@
     });
   }
 
-  function dayCell(day: Date): HTMLButtonElement {
+  function editableDay(
+    day: Date, key: string, title: string, record: CalendarDay, inlineEditor: CalendarDiaryEditor,
+  ): HTMLElement {
+    const cell = textElement("div", "", "day editable-day");
+    cell.dataset.date = key;
+    const heading = textElement("div", "", "day-heading");
+    heading.append(textElement("span", String(day.getUTCDate()), "day-number"));
+    const body = textElement("div", "", "day-body");
+    cell.append(heading, body);
+    inlineEditor.mount(cell, body, key, title, record, record.activities.length ? "有时间统计" : "");
+    return cell;
+  }
+
+  function dayCell(day: Date): HTMLElement {
     const key = dateKey(day);
     const record = records[key] ?? emptyDay;
+    const hasDiary = Boolean(record.content);
+    const title = dayFormatter.format(day);
+    if (view === "text" && editor) return editableDay(day, key, title, record, editor);
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "day";
+    button.className = view === "text" ? "day readonly-text" : "day";
     button.dataset.date = key;
-    button.dataset.empty = String(!record.content && !record.activities.length);
-    bindPopover(button, () => {
-      if (button.dataset.truncated !== "true") {
-        hidePopover();
-        return;
-      }
-      showPopover(button, dayFormatter.format(day), () => view === "text"
-        ? [textElement("p", record.content, "full-note")]
-        : activityDetails(record, "当日合计"));
-    });
+    button.dataset.empty = String(!hasDiary && !record.activities.length);
+    if (view === "time") {
+      bindPopover(button, () => {
+        if (button.dataset.truncated !== "true") {
+          hidePopover();
+          return;
+        }
+        showPopover(button, title, () => activityDetails(record, "当日合计"));
+      });
+    }
 
     const heading = document.createElement("span");
     heading.className = "day-heading";
@@ -270,8 +303,8 @@
     button.append(heading, body);
 
     if (view === "text") {
-      if (record.content) {
-        body.append(textElement("span", record.content, "excerpt"));
+      if (hasDiary) {
+        body.append(diaryExcerpt(record));
       } else if (record.activities.length) {
         body.append(textElement("span", "有时间统计", "availability"));
       }
@@ -289,14 +322,15 @@
       appendActivity(total, { name: "合计", duration: record.total });
       body.classList.add("timed");
       body.append(preview, total);
-    } else if (record.content) {
+    } else if (hasDiary) {
       body.append(textElement("span", "有文字记录", "availability"));
     }
-    button.setAttribute("aria-label", dayFormatter.format(day));
+    button.setAttribute("aria-label", title);
     return button;
   }
 
   function renderMonth(): void {
+    editor?.finishEditing();
     const year = month.getUTCFullYear();
     const monthIndex = month.getUTCMonth();
     const monthKey = dateKey(month).slice(0, 7);
@@ -316,15 +350,20 @@
     const days = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
     const totalCells = Math.ceil((leading + days) / 7) * 7;
     const cells = document.createDocumentFragment();
+    let week: HTMLElement;
     for (let index = 0; index < totalCells; index++) {
+      if (index % 7 === 0) {
+        week = textElement("div", "", "calendar-week");
+        cells.append(week);
+      }
       const day = index - leading + 1;
       if (day >= 1 && day <= days) {
-        cells.append(dayCell(new Date(Date.UTC(year, monthIndex, day))));
+        week!.append(dayCell(new Date(Date.UTC(year, monthIndex, day))));
       } else {
         const padding = document.createElement("span");
         padding.className = "day-padding";
         padding.setAttribute("aria-hidden", "true");
-        cells.append(padding);
+        week!.append(padding);
       }
     }
     hidePopover();

@@ -1,17 +1,16 @@
 import json
 import re
 from collections import defaultdict
-from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TypedDict
 
 from .activity_log import DATA_PER_DAY, read_all_data
 from .activity_stats import ACTIVITY_DAILY_DICT, SUMMARY_ACTIVITIES, TimeStat, aggregate_data
+from .calendar_diary import DiaryText, read_diary
 from .project_paths import DATA_DIR
 
 CALENDAR_SOURCE = Path(__file__).with_name("calendar")
-DIARY_NAME = re.compile(r"calendar-(\d{4}-\d{2})\.json")
 LOG_NAME = re.compile(r"activity_log-(\d{4})\.csv")
 
 
@@ -25,8 +24,8 @@ class ActivityStatistics(TypedDict):
     total: str
 
 
-class CalendarDay(ActivityStatistics):
-    content: str
+class CalendarDay(ActivityStatistics, DiaryText):
+    pass
 
 
 class MonthStatistics(TypedDict):
@@ -40,36 +39,6 @@ class MonthStatistics(TypedDict):
 class CalendarData(TypedDict):
     days: dict[str, CalendarDay]
     months: dict[str, MonthStatistics | None]
-
-
-def read_diary(data_dir: Path) -> dict[str, str]:
-    notes: dict[str, str] = {}
-    for path in sorted(data_dir.glob("calendar-*.json")):
-        match = DIARY_NAME.fullmatch(path.name)
-        if match is None:
-            continue
-        month = match[1]
-        records = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(records, list):
-            raise ValueError(f"{path.name} must contain an array of diary entries")
-        seen: set[str] = set()
-        for index, record in enumerate(records, 1):
-            if (
-                not isinstance(record, dict)
-                or not isinstance(record.get("date"), str)
-                or not isinstance(record.get("content"), str)
-            ):
-                raise ValueError(f"{path.name}, entry {index}: expected date and content strings")
-            raw_date = record["date"]
-            day = date.fromisoformat(
-                f"{month[:4]}-{raw_date}" if len(raw_date) == 5 else raw_date
-            ).isoformat()
-            if day[:7] != month or day in seen:
-                raise ValueError(f"{path.name}, entry {index}: {day} is outside the month or duplicated")
-            seen.add(day)
-            if record["content"].strip():
-                notes[day] = record["content"]
-    return notes
 
 
 def read_calendar_activities(data_dir: Path) -> DATA_PER_DAY:
@@ -133,7 +102,7 @@ def load_calendar(data_dir: Path) -> CalendarData:
     daily = read_calendar_activities(data_dir)
     days: dict[str, CalendarDay] = {
         day: {
-            "content": notes.get(day, ""),
+            **notes.get(day, {"content": "", "highlights": []}),
             **(activity_statistics(daily[day]) if day in daily else {"activities": [], "total": ""}),
         }
         for day in sorted(notes.keys() | daily.keys())
@@ -147,11 +116,12 @@ def calendar_assets(data_dir: Path) -> tuple[Path, ...]:
         CALENDAR_SOURCE / "calendar.html",
         CALENDAR_SOURCE / "calendar.css",
         build_dir / "calendar-resize.js",
+        build_dir / "calendar-diary.js",
         build_dir / "calendar.js",
     )
 
 
-def render_calendar(data_dir: Path = DATA_DIR) -> str:
+def render_calendar(data_dir: Path = DATA_DIR, *, editable: bool = False) -> str:
     payload = json.dumps(load_calendar(data_dir), ensure_ascii=False, separators=(",", ":")).replace(
         "<", "\\u003c"
     )
@@ -161,6 +131,7 @@ def render_calendar(data_dir: Path = DATA_DIR) -> str:
     return (
         template.replace("/* CALENDAR_STYLES */", stylesheet)
         .replace("/* CALENDAR_SCRIPT */", "\n".join(scripts))
+        .replace("/* CALENDAR_EDITABLE */", "true" if editable else "false")
         .replace("/* CALENDAR_DATA */", payload)
     )
 

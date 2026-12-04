@@ -19,7 +19,7 @@ class CalendarViewTests(TestCase):
             log.write_text("incremental,2026.11.04,攀岩,15分\n", encoding="utf-8")
             build_dir = data_dir / ".calendar-build"
             build_dir.mkdir()
-            for filename in ("calendar-resize.js", "calendar.js"):
+            for filename in ("calendar-resize.js", "calendar-diary.js", "calendar.js"):
                 (build_dir / filename).write_text("void 0;", encoding="utf-8")
 
             with make_server(data_dir, port=0) as server:
@@ -82,12 +82,18 @@ class CalendarViewTests(TestCase):
         self.assertEqual(list(days), ["2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03"])
         self.assertEqual(
             days["2025-12-31"],
-            {"content": "", "activities": [{"name": "Engineering", "duration": "13分"}], "total": "13分"},
+            {
+                "content": "",
+                "highlights": [],
+                "activities": [{"name": "Engineering", "duration": "13分"}],
+                "total": "13分",
+            },
         )
         self.assertEqual(
             days["2026-01-01"],
             {
                 "content": "搬家。",
+                "highlights": [],
                 "activities": [
                     {"name": "搬家", "duration": "1小时10分"},
                     {"name": "人际", "duration": "50分"},
@@ -95,11 +101,20 @@ class CalendarViewTests(TestCase):
                 "total": "2小时",
             },
         )
-        self.assertEqual(days["2026-01-02"], {"content": "文字记录。", "activities": [], "total": ""})
+        self.assertEqual(
+            days["2026-01-02"],
+            {
+                "content": "文字记录。",
+                "highlights": [],
+                "activities": [],
+                "total": "",
+            },
+        )
         self.assertEqual(
             days["2026-01-03"],
             {
                 "content": "",
+                "highlights": [],
                 "activities": [
                     {"name": "攀岩", "duration": "40分"},
                     {"name": "《测试书》", "duration": "30分"},
@@ -152,6 +167,7 @@ class CalendarViewTests(TestCase):
             build_dir = data_dir / ".calendar-build"
             build_dir.mkdir()
             (build_dir / "calendar-resize.js").write_text("void 0;", encoding="utf-8")
+            (build_dir / "calendar-diary.js").write_text("void 0;", encoding="utf-8")
             (build_dir / "calendar.js").write_text("void 0;", encoding="utf-8")
             page = write_calendar(data_dir).read_text(encoding="utf-8")
 

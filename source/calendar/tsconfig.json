@@ -9,5 +9,5 @@
     "rootDir": ".",
     "outDir": "../../data/.calendar-build"
   },
-  "files": ["calendar-resize.ts", "calendar.ts"]
+  "files": ["calendar-resize.ts", "calendar-diary.ts", "calendar.ts"]
 }

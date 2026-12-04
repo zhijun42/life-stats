@@ -23,6 +23,8 @@ npm run calendar:serve
 
 悬浮在月累计上可查看按时长排序的项目明细。SKIP 汇总 `skip_list` 中的活动。综合明细显示学习、阅读、SKIP 之外的项目及其小计，页眉的综合累计包括学习和阅读。
 
+在本地服务打开的月历里，切到「文字提炼」可直接在日期格内编辑，离开该格时保存。选中文字可切换红色加粗。选区和文字保存在对应月份的 JSON。
+
 要生成离线快照，可运行 `npm run calendar`，然后打开 `data/calendar-view.html`。
 
 ## 同步周表到 Notion

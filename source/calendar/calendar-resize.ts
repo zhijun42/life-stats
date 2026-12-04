@@ -158,20 +158,30 @@ class CalendarResizer {
     const row = this.trackSize("row");
     this.page.style.setProperty("--calendar-width", `${7 * column + 8}px`);
     this.sheet.style.setProperty("--calendar-columns", `repeat(7, ${column}px)`);
-    this.sheet.style.setProperty("--calendar-rows", `repeat(${this.weekCount}, ${row}px)`);
-    this.placeHandles(this.columnsLayer, column, "left");
-    this.placeHandles(this.rowsLayer, row, "top");
+    this.sheet.style.setProperty("--calendar-row-height", `${row}px`);
+    for (const [index, child] of Array.from(this.columnsLayer.children).entries()) {
+      const offset = index === 6 ? 1.5 : 0.5;
+      this.placeHandle(child as HTMLElement, "left", (index + 1) * (column + 1) - offset, column);
+    }
+    this.placeRowHandles();
     this.onLayoutChange();
   }
 
-  private placeHandles(layer: HTMLElement, size: number, property: "left" | "top"): void {
-    for (const [index, child] of Array.from(layer.children).entries()) {
-      const handle = child as HTMLElement;
-      const edgeOffset = index === layer.children.length - 1 ? 1.5 : 0.5;
-      handle.style[property] = `${(index + 1) * (size + 1) - edgeOffset}px`;
-      handle.setAttribute("aria-valuenow", String(size));
-      handle.setAttribute("aria-valuetext", `${size} 像素`);
+  private placeRowHandles(): void {
+    const origin = this.rowsLayer.getBoundingClientRect().top;
+    const weeks = this.calendar.querySelectorAll<HTMLElement>(".calendar-week");
+    for (const [index, child] of Array.from(this.rowsLayer.children).entries()) {
+      const week = weeks[index];
+      if (!week) continue;
+      const end = week.getBoundingClientRect().bottom;
+      this.placeHandle(child as HTMLElement, "top", end - origin - 0.5, this.trackSize("row"));
     }
+  }
+
+  private placeHandle(handle: HTMLElement, property: "left" | "top", position: number, size: number): void {
+    handle.style[property] = `${position}px`;
+    handle.setAttribute("aria-valuenow", String(size));
+    handle.setAttribute("aria-valuetext", `${size} 像素`);
   }
 
   private createHandle(axis: CalendarAxis, index: number): HTMLElement {
