@@ -1,0 +1,13 @@
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.xlsm
+
+.env
+.env.*
+.idea/
+.venv/
+__pycache__/
+.ruff_cache/
+.DS_Store
