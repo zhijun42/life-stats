@@ -2,10 +2,18 @@ import argparse
 import re
 from datetime import date, datetime, timedelta
 
-from .activity_log import append_activity, read_week
+from .activity_log import append_activity, read_month, read_week
 from .activity_stats import TimeStat, activity_name_for_entry, aggregate_data
+from .notion_monthly import sync_month
 from .notion_weekly import NotionError, NotionWeekly, weekly_table_rows
-from .stats_reports import rank_daily, show_month, show_weekly_aggregate_and_breakdown, show_weeks, show_ytd
+from .stats_reports import (
+    aggregate_and_show_data,
+    rank_daily,
+    show_month,
+    show_weekly_aggregate_and_breakdown,
+    show_weeks,
+    show_ytd,
+)
 
 DONES = ["", "done", "q", "exit", "quit"]
 
@@ -34,15 +42,29 @@ def run_daily():
         append_activity(log_date, activity_name_for_entry(activity_name), time_stat)
 
     has_week_data = show_weekly_aggregate_and_breakdown(iso_year, iso_week)
-    if iso_weekday == 7 and log_date <= today and activity_name in ("", "done") and has_week_data:
-        while True:
-            response = input(f"Sync {iso_year} Week {iso_week:02d} to Notion? [Y/n] ").strip().lower()
-            if response in ("", "y", "yes"):
-                sync_week(iso_year, iso_week)
-                break
-            if response in ("n", "no"):
-                break
-            print("Enter Y to sync or N to skip.")
+    if log_date > today or activity_name not in ("", "done"):
+        return
+    if iso_weekday == 7 and has_week_data and confirm_sync(f"{iso_year} Week {iso_week:02d}"):
+        sync_week(iso_year, iso_week)
+    if (log_date + timedelta(days=1)).month != log_date.month:
+        month = log_date.replace(day=1)
+        activities = read_month(month)
+        if activities:
+            period = month.isoformat()[:7]
+            print(f"This is your progress for {period}:")
+            aggregate_and_show_data(activities, agg_program=True)
+            if confirm_sync(period):
+                sync_month(month)
+
+
+def confirm_sync(period: str) -> bool:
+    while True:
+        response = input(f"Sync {period} to Notion? [Y/n] ").strip().lower()
+        if response in ("", "y", "yes"):
+            return True
+        if response in ("n", "no"):
+            return False
+        print("Enter Y to sync or N to skip.")
 
 
 def sync_week(iso_year: int, iso_week: int) -> bool:
@@ -69,8 +91,12 @@ def sync_week(iso_year: int, iso_week: int) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Record and summarize daily activity.")
-    parser.add_argument(
+    sync_arguments = parser.add_mutually_exclusive_group()
+    sync_arguments.add_argument(
         "--sync-week", metavar="YYYY-Www", help="Publish an ISO week's recorded activities to Notion."
+    )
+    sync_arguments.add_argument(
+        "--sync-month", metavar="YYYY-MM", help="Publish a calendar month's recorded activities to Notion."
     )
     args = parser.parse_args()
     if args.sync_week:
@@ -83,6 +109,14 @@ def main() -> int:
         except ValueError as error:
             parser.error(str(error))
         return 0 if sync_week(iso_year, iso_week) else 1
+    if args.sync_month:
+        if not re.fullmatch(r"\d{4}-\d{2}", args.sync_month):
+            parser.error("use YYYY-MM, for example 2026-08")
+        try:
+            month = date.fromisoformat(f"{args.sync_month}-01")
+        except ValueError as error:
+            parser.error(str(error))
+        return 0 if sync_month(month) else 1
 
     run_daily()
     while True:

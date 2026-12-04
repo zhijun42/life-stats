@@ -105,6 +105,17 @@ class WeeklyLayoutTests(TestCase):
         self.assertEqual(len(rows), 12)
         self.assertEqual(rows[-1], ("项目 11", "1小时", "", "", "", "", "", ""))
 
+    def test_reading_total_follows_the_books_even_when_it_sorts_first(self):
+        rows = weekly_table_rows(
+            {"项目一": "1小时", "项目二": "45分", "项目三": "15分", "学习合计": "2小时"},
+            {"读书合计": "55分", "《长书》": "35分", "《短书》": "20分"},
+            {"综合合计": "2小时55分"},
+        )
+        self.assertEqual(
+            [row[2:4] for row in rows],
+            [("《长书》", "35分"), ("《短书》", "20分"), ("读书合计", "55分"), ("", "")],
+        )
+
 
 class NotionPublishingTests(TestCase):
     def setUp(self):

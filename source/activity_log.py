@@ -96,6 +96,20 @@ def read_week(iso_year: int, iso_week: int) -> tuple[DATA_PER_DAY, ACTIVITY_DAIL
     return daily_data, week_total
 
 
+def read_month(month: date) -> ACTIVITY_DAILY_DICT:
+    try:
+        _, daily, _, _ = read_all_data(year=month.year)
+    except FileNotFoundError:
+        return {}
+    month_prefix = month.isoformat()[:7]
+    total: ACTIVITY_DAILY_DICT = collections.defaultdict(TimeStat)
+    for day, activities in daily.items():
+        if day[:7] == month_prefix:
+            for name, duration in activities.items():
+                total[name] += duration
+    return total
+
+
 # 2025 年上半年的周合计是从日记本手工录入的。
 def read_2025_weekly_aggregate():
     all_weekly_data = {}

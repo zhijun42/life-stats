@@ -36,3 +36,20 @@ npm run calendar:serve
 ```sh
 uv run --no-project --with-requirements requirements.txt python -m source.daily_stats --sync-week 2026-W49
 ```
+
+## 同步月表到 Notion
+
+在月末当天录完活动后，终端显示本月统计和同步提示。按回车或输入 `Y`，脚本会在对应月总结页面的标题下插入八列表格。再次同步会更新同一位置的统计表。
+
+首次配置时，运行 `python -m source.notion_monthly --index '<月总结目录链接>'`。目录映射保存在 Git 忽略的 `data/monthly-notion-pages.json`。映射里缺页时，脚本会重新查目录。也可以手动刷新映射或重试某个月：
+
+```sh
+python -m source.notion_monthly
+python -m source.daily_stats --sync-month 2026-08
+```
+
+真实 Notion 集成测试使用八月文档下的临时子页，并在测试结束后移入废纸篓。运行方式：
+
+```sh
+LIFE_STATS_NOTION_INTEGRATION=1 python -m unittest discover -s tests -p test_notion_monthly_integration.py -v
+```

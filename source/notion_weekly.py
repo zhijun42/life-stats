@@ -26,7 +26,9 @@ def weekly_table_rows(
     study: Mapping[str, object], reading: Mapping[str, object], general: Mapping[str, object]
 ) -> list[tuple[str, ...]]:
     study_items = [(name, str(duration)) for name, duration in study.items() if name != "合计"]
-    reading_items = [(name, str(duration)) for name, duration in reading.items()]
+    reading_items = [(name, str(duration)) for name, duration in reading.items() if name != "读书合计"]
+    if "读书合计" in reading:
+        reading_items.append(("读书合计", str(reading["读书合计"])))
     general_items = [(name, str(duration)) for name, duration in general.items() if name != TOTAL]
     split = (len(general_items) + 1) // 2
     left = general_items[:split]
@@ -94,11 +96,15 @@ def insert_after(block: dict) -> dict:
     return {"type": "after_block", "after_block": {"id": block["id"]}}
 
 
-class NotionWeekly:
+class NotionTablePage:
     def __init__(self, token: str, page_id: str):
         if "://" in page_id:
             page_path = urlsplit(page_id).path.rstrip("/")
-            match = re.search(r"([a-fA-F0-9]{32}|[a-fA-F0-9-]{36})$", page_path)
+            match = re.search(
+                r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32})$",
+                page_path,
+                re.IGNORECASE,
+            )
             if not match:
                 raise ValueError("The Notion page URL must end with a page ID")
             page_id = match[1]
@@ -110,9 +116,9 @@ class NotionWeekly:
         }
 
     @classmethod
-    def from_local_settings(cls):
+    def from_local_settings(cls, page_reference: str | None = None):
         token = (os.environ.get("NOTION_TOKEN") or os.environ.get("NOTION_API_KEY") or "").strip()
-        page = os.environ.get("NOTION_WEEKLY_PAGE_ID", "").strip()
+        page = page_reference or os.environ.get("NOTION_WEEKLY_PAGE_ID", "").strip()
         if not (token and page):
             try:
                 settings = json.loads(LOCAL_SETTINGS.read_text(encoding="utf-8"))
@@ -167,53 +173,6 @@ class NotionWeekly:
         for start in range(0, len(rows), 100):
             self.append(table_id, [table_row(row) for row in rows[start : start + 100]])
 
-    def publish(self, monday: date, rows: list[tuple[str, ...]]) -> str:
-        keys = week_dates(monday)
-        blocks = self.iter_children(self.page_id)
-        previous_block = None
-        position = None
-        for block in blocks:
-            heading_dates = week_heading_dates(block)
-            if heading_dates == keys:
-                return self.publish_existing_week(block, blocks, rows)
-            if position is None and heading_dates and is_older_week(heading_dates, monday):
-                position = insert_after(previous_block) if previous_block else {"type": "start"}
-            previous_block = block
-
-        week, month, day, end_month, end_day = keys
-        heading = f"第{week}周 {month}.{day} ~ {end_month}.{end_day}"
-        return self.create_table(rows, position or {"type": "end"}, heading)
-
-    def publish_existing_week(
-        self, heading: dict, blocks: Iterator[dict], rows: list[tuple[str, ...]]
-    ) -> str:
-        keys = week_heading_dates(heading)
-        tables = []
-        for block in blocks:
-            heading_dates = week_heading_dates(block)
-            if heading_dates == keys:
-                raise NotionError("Multiple headings match the week")
-            if block["type"] in ("heading_1", "heading_2") or heading_dates is not None:
-                break
-            if block["type"] != "table" or block["table"]["table_width"] != 8:
-                continue
-            table_rows = self.children(block["id"])
-            is_weekly_table = any(cell_text(row["table_row"]["cells"][6]) == TOTAL for row in table_rows)
-            # A large table can be left with just its first batch after a failed write.
-            is_partial_table = len(rows) > len(table_rows) >= 100 and all(
-                row_matches(actual, expected) for actual, expected in zip(table_rows, rows)
-            )
-            if is_weekly_table or is_partial_table:
-                tables.append((block, table_rows))
-
-        if len(tables) > 1:
-            raise NotionError("Multiple statistics tables match the week")
-        if not tables:
-            return self.create_table(rows, insert_after(heading))
-
-        table, existing_rows = tables[0]
-        return self.update_table(table["id"], existing_rows, rows)
-
     def create_table(self, rows: list[tuple[str, ...]], position: dict, heading: str | None = None) -> str:
         children = []
         if heading:
@@ -246,3 +205,58 @@ class NotionWeekly:
         for block in existing[len(rows) :]:
             self.request("DELETE", f"blocks/{block['id']}")
         return "updated" if changed else "up to date"
+
+    def statistics_rows(self, block: dict, rows: list[tuple[str, ...]]) -> list[dict] | None:
+        if block["type"] != "table" or block["table"]["table_width"] != 8:
+            return None
+        existing = self.children(block["id"])
+        if any(cell_text(row["table_row"]["cells"][6]) == TOTAL for row in existing):
+            return existing
+        # A large table can be left with just its first batch after a failed write.
+        if len(rows) > len(existing) >= 100 and all(
+            row_matches(actual, expected) for actual, expected in zip(existing, rows)
+        ):
+            return existing
+        return None
+
+
+class NotionWeekly(NotionTablePage):
+    def publish(self, monday: date, rows: list[tuple[str, ...]]) -> str:
+        keys = week_dates(monday)
+        blocks = self.iter_children(self.page_id)
+        previous_block = None
+        position = None
+        for block in blocks:
+            heading_dates = week_heading_dates(block)
+            if heading_dates == keys:
+                return self.publish_existing_week(block, blocks, rows)
+            if position is None and heading_dates and is_older_week(heading_dates, monday):
+                position = insert_after(previous_block) if previous_block else {"type": "start"}
+            previous_block = block
+
+        week, month, day, end_month, end_day = keys
+        heading = f"第{week}周 {month}.{day} ~ {end_month}.{end_day}"
+        return self.create_table(rows, position or {"type": "end"}, heading)
+
+    def publish_existing_week(
+        self, heading: dict, blocks: Iterator[dict], rows: list[tuple[str, ...]]
+    ) -> str:
+        keys = week_heading_dates(heading)
+        tables = []
+        for block in blocks:
+            heading_dates = week_heading_dates(block)
+            if heading_dates == keys:
+                raise NotionError("Multiple headings match the week")
+            if block["type"] in ("heading_1", "heading_2") or heading_dates is not None:
+                break
+            table_rows = self.statistics_rows(block, rows)
+            if table_rows is not None:
+                tables.append((block, table_rows))
+
+        if len(tables) > 1:
+            raise NotionError("Multiple statistics tables match the week")
+        if not tables:
+            return self.create_table(rows, insert_after(heading))
+
+        table, existing_rows = tables[0]
+        return self.update_table(table["id"], existing_rows, rows)
