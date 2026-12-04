@@ -1,4 +1,3 @@
-
 import csv
 
 from datetime import datetime, timedelta
@@ -7,6 +6,7 @@ import collections
 
 CURRENT_YEAR = 2025
 LOG_FILE = f"sleep-wakeup-{CURRENT_YEAR}.csv"
+
 
 class WakeupSleepTime:
     hour: int
@@ -73,7 +73,7 @@ def run():
             return
         sleep = input("Sleep when?").strip()
 
-        with open(LOG_FILE, "a", newline='') as file:
+        with open(LOG_FILE, "a", newline="") as file:
             writer = csv.writer(file)
             writer.writerow([date_obj.strftime("%Y.%m.%d"), wakeup, sleep])
         date_obj = date_obj.__add__(timedelta(days=1))
@@ -124,7 +124,7 @@ def show_month(month: int):
     show_data(monthly_data[month])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     run()
     while True:
         command = input("What's next > ")

@@ -9,7 +9,8 @@ import collections
 MONTH = input("What's the month??")
 FILE_PATH = str(Path.home() / "Desktop" / MONTH)
 
-def read_data(file_path = FILE_PATH):
+
+def read_data(file_path=FILE_PATH):
     if os.path.exists(file_path + ".csv"):
         print(f"Reading data from file {file_path}.csv")
         raw_data = pd.read_csv(file_path + ".csv", header=None)
@@ -32,7 +33,7 @@ def read_data(file_path = FILE_PATH):
 
 
 def write_data_dict_to_csv(all_data: ACTIVITY_DAILY_DICT):
-    with open("temp.csv", "a", newline='') as file:
+    with open("temp.csv", "a", newline="") as file:
         writer = csv.writer(file)
         for activity_name, activity_stat in all_data.items():
             writer.writerow(["ytd", "2025-06-30", activity_name, activity_stat.__str__()])
@@ -45,6 +46,7 @@ def merge_data_dicts(this: ACTIVITY_DAILY_DICT, that: ACTIVITY_DAILY_DICT):
     for activity_name, activity_stat in that.items():
         merged_data[activity_name] += activity_stat
     return merged_data
+
 
 def merge_all_years_data():
     desktop = Path.home() / "Desktop"
@@ -86,7 +88,7 @@ SOP关于表格大小：
 
 2025.7.1 今天犯的一个错误是直接在新建的Word文件夹里进行排版了，结果把它粘贴回到主文档很困难很折腾，需要先粘贴到Excel再从那儿转到Word淦了
 """
-if __name__ == '__main__':
+if __name__ == "__main__":
     # all_data = read_data()
     all_data = merge_all_years_data()
     aggregate_and_show_data(all_data)

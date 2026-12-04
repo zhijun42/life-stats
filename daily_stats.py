@@ -12,11 +12,30 @@ ALL_YEARS = [2025, 2026]
 DONES = ["", "done", "q", "exit", "quit"]
 
 # 我想要记录，但是不想放到综合合计的总时长里
-SKIP_LIST = ["世界杯直播", "看病", "博物馆", "脱口秀", "社群活动", "观影活动", "播客活动",
-             "人际", "小红书聊天", "微信聊天", "爸妈",
-             "旅行", "日本攻略",
-             "漫画", "美剧", "韩剧", "国产剧", "日漫",
-             "日签", "宝宝视频", "挑房", "搬家"]
+SKIP_LIST = [
+    "世界杯直播",
+    "看病",
+    "博物馆",
+    "脱口秀",
+    "社群活动",
+    "观影活动",
+    "播客活动",
+    "人际",
+    "小红书聊天",
+    "微信聊天",
+    "爸妈",
+    "旅行",
+    "日本攻略",
+    "漫画",
+    "美剧",
+    "韩剧",
+    "国产剧",
+    "日漫",
+    "日签",
+    "宝宝视频",
+    "挑房",
+    "搬家",
+]
 # 备注：漫画指的是任何漫画原画，包括《鬼灭之刃》《间谍过家家》原画，以及《蓝溪镇》这样的国漫
 # 而「日漫」特指日本动漫动画影视作品
 
@@ -29,24 +48,89 @@ SKIP_LIST = ["世界杯直播", "看病", "博物馆", "脱口秀", "社群活�
 #               AI领域，例如Sifan Hassan和史蒂夫说；这一项还和intell有部分交集，但intell智识挑战和启发还没有达到
 #               专属于intell这个项目的强度。
 # 创业合作：例如为活动撰写反馈和优化建议
-EXTRA_ACTIVITIES = ["帮助朋友", "公益", "证券", 
-                    "制作视频", "寻找活动", "寻找伙伴", "读长文", "Human Sample", 
-                    "需求观察", "商业观察", "创业合作", "创业思考", "创业活动", "展会", "峰会活动",
-                    "AI活动", "AI游戏", "AI基建", "AI产品", "AI Creator", "AI Builder", "AI线上分享", "AI教学",
-                    "日语", "自媒体", "护眼", "肠胃", "打字", "黑客松准备",
-                    "运动", "饮食", "健康", "人体", "运动康复",
-                    "话剧", "电影", "总结", "写作", "发音", "表达能力", "英语表达",
-                    "Intellectual", "Intell", "找工", "BQ",
-                    "象棋", "面签", "返美", "驾考",] + SKIP_LIST
+EXTRA_ACTIVITIES = [
+    "帮助朋友",
+    "公益",
+    "证券",
+    "制作视频",
+    "寻找活动",
+    "寻找伙伴",
+    "读长文",
+    "Human Sample",
+    "需求观察",
+    "商业观察",
+    "创业合作",
+    "创业思考",
+    "创业活动",
+    "展会",
+    "峰会活动",
+    "AI活动",
+    "AI游戏",
+    "AI基建",
+    "AI产品",
+    "AI Creator",
+    "AI Builder",
+    "AI线上分享",
+    "AI教学",
+    "日语",
+    "自媒体",
+    "护眼",
+    "肠胃",
+    "打字",
+    "黑客松准备",
+    "运动",
+    "饮食",
+    "健康",
+    "人体",
+    "运动康复",
+    "话剧",
+    "电影",
+    "总结",
+    "写作",
+    "发音",
+    "表达能力",
+    "英语表达",
+    "Intellectual",
+    "Intell",
+    "找工",
+    "BQ",
+    "象棋",
+    "面签",
+    "返美",
+    "驾考",
+] + SKIP_LIST
 SUMMARY_ACTIVITIES = ["合计", "学习合计", "读书合计", "综合合计"]
 # "运动合计" 排除在外，我希望直接合计运动，而不需要总是从羽毛球、攀岩等单个运动上加总起来
 
 # 尚未想明白的问题：在闲暇的时候研究羽毛球系统训练课程和技术要点，这种动脑思考算作运动么？
-WORKOUT_ACTIVITIES = ["普拉提", "普拉提思考", "匹克球", "滑雪", "滑雪思考", "羽毛球", "羽毛球思考",
-                      "攀岩", "攀岩思考", "冲浪", "冲浪思考",
-                      "跑步", "篮球", "游泳", "游泳思考", "网球", "骑行", "卡丁车", "轮滑",
-                      "气排球", "瑜伽", "拳击", "徒步",
-                      "运动", "健身", "运动思考"]
+WORKOUT_ACTIVITIES = [
+    "普拉提",
+    "普拉提思考",
+    "匹克球",
+    "滑雪",
+    "滑雪思考",
+    "羽毛球",
+    "羽毛球思考",
+    "攀岩",
+    "攀岩思考",
+    "冲浪",
+    "冲浪思考",
+    "跑步",
+    "篮球",
+    "游泳",
+    "游泳思考",
+    "网球",
+    "骑行",
+    "卡丁车",
+    "轮滑",
+    "气排球",
+    "瑜伽",
+    "拳击",
+    "徒步",
+    "运动",
+    "健身",
+    "运动思考",
+]
 
 STUDY_ITEM_CHINESE_NAMES = ["企业税", "黑客松", "业务逻辑", "学校水课", "硬件"]
 
@@ -61,8 +145,10 @@ BEAUTIFIED_NAME_MAPPING = {"ios": "iOS"}
 def get_log_file(year: int = CURRENT_YEAR):
     return f"activity_log-{year}.csv"
 
+
 def get_weekly_agg_file(year: int = CURRENT_YEAR):
     return f"weekly_aggregation_{year}.csv"
+
 
 CURRENT_LOG_FILE = get_log_file()
 WEEKLY_AGG_FILE = get_weekly_agg_file()
@@ -72,6 +158,7 @@ ACTIVITY_DAILY_DICT = Dict[ACTIVITY_NAME, "TimeStat"]
 DATE_STR = str
 DATA_PER_DAY = Dict[DATE_STR, ACTIVITY_DAILY_DICT]
 
+
 # 临时用来聚焦显示某些项目的filter
 def skip_activity(activity: ACTIVITY_NAME) -> bool:
     # if not activity.lower().startswith("readpodcast"):
@@ -80,7 +167,7 @@ def skip_activity(activity: ACTIVITY_NAME) -> bool:
 
 
 class TimeStat:
-    def __init__(self, hours = 0, minutes = 0):
+    def __init__(self, hours=0, minutes=0):
         self.hours = hours
         self.minutes = minutes
 
@@ -135,8 +222,8 @@ class TimeStat:
                 if split_by_hours[1]:
                     self.minutes += int(split_by_hours[1])
         else:
-            hours = re.search(r'(\d+)小时', added_time)
-            minutes = re.search(r'(\d+)分', added_time)
+            hours = re.search(r"(\d+)小时", added_time)
+            minutes = re.search(r"(\d+)分", added_time)
             if hours:
                 self.hours += int(hours.groups()[0])
             if minutes:
@@ -174,11 +261,14 @@ def run_daily():
 
         # 懒得每次都打书名号，前提条件是所有的学习项目都是纯英语命名的
         if not activity_name.startswith("《"):
-            if activity_name not in EXTRA_ACTIVITIES + SUMMARY_ACTIVITIES + WORKOUT_ACTIVITIES + STUDY_ITEM_CHINESE_NAMES:
+            if (
+                activity_name
+                not in EXTRA_ACTIVITIES + SUMMARY_ACTIVITIES + WORKOUT_ACTIVITIES + STUDY_ITEM_CHINESE_NAMES
+            ):
                 if not activity_name.isascii():
                     activity_name = "《" + activity_name + "》"
 
-        with open(CURRENT_LOG_FILE, "a", newline='') as file:
+        with open(CURRENT_LOG_FILE, "a", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(["incremental", date_str, activity_name, time_stat.__str__()])
     show_weekly_aggregate_and_breakdown(iso_year, iso_week)
@@ -302,10 +392,10 @@ def show_month(month: int):
 
 
 def read_all_data(year: int = CURRENT_YEAR, only_incremental=True):
-    yearly_data = collections.defaultdict(lambda :TimeStat())
-    weekly_data = collections.defaultdict(lambda : collections.defaultdict(lambda :TimeStat()))
-    monthly_data = collections.defaultdict(lambda : collections.defaultdict(lambda :TimeStat()))
-    daily_data: DATA_PER_DAY = collections.defaultdict(lambda : collections.defaultdict(lambda :TimeStat()))
+    yearly_data = collections.defaultdict(lambda: TimeStat())
+    weekly_data = collections.defaultdict(lambda: collections.defaultdict(lambda: TimeStat()))
+    monthly_data = collections.defaultdict(lambda: collections.defaultdict(lambda: TimeStat()))
+    daily_data: DATA_PER_DAY = collections.defaultdict(lambda: collections.defaultdict(lambda: TimeStat()))
 
     log_file = get_log_file(year)
     with open(log_file, newline="") as file:
@@ -336,6 +426,8 @@ def read_all_data(year: int = CURRENT_YEAR, only_incremental=True):
 2025年的前26周是通过日记本统计来手动登记的
 2025年7月1日之后的数据才是全自动的
 """
+
+
 def read_2025_weekly_aggregate():
     all_weekly_data = {}
     weekly_agg_file = get_weekly_agg_file(2025)
@@ -353,16 +445,20 @@ def read_2025_weekly_aggregate():
 
 
 "Main function of doing the data manipulation "
-def aggregate_and_show_data(data: ACTIVITY_DAILY_DICT, silent=False, agg_program=False) -> Tuple[Dict[str, TimeStat], Dict[str, TimeStat]]:
+
+
+def aggregate_and_show_data(
+    data: ACTIVITY_DAILY_DICT, silent=False, agg_program=False
+) -> Tuple[Dict[str, TimeStat], Dict[str, TimeStat]]:
     stat_total_study = TimeStat()
     stat_total_reading = TimeStat()
     stat_total_workout = TimeStat()
     stat_syn = TimeStat()
 
-    dict_study = collections.defaultdict(lambda :TimeStat())
-    dict_reading = collections.defaultdict(lambda :TimeStat())
-    dict_workout = collections.defaultdict(lambda :TimeStat())
-    dict_syn = collections.defaultdict(lambda :TimeStat())
+    dict_study = collections.defaultdict(lambda: TimeStat())
+    dict_reading = collections.defaultdict(lambda: TimeStat())
+    dict_workout = collections.defaultdict(lambda: TimeStat())
+    dict_syn = collections.defaultdict(lambda: TimeStat())
     for activity, activity_stat in data.items():
         # if activity == "运动合计":
         #     dict_workout["运动合计"] += activity_stat
@@ -398,7 +494,7 @@ def aggregate_and_show_data(data: ACTIVITY_DAILY_DICT, silent=False, agg_program
     dict_reading["读书合计"] = stat_total_reading
     dict_workout["运动"] += stat_total_workout
     dict_syn["运动"] += stat_total_workout
-    dict_syn["综合合计"] = (stat_total_study + stat_total_reading + stat_total_workout + stat_syn)
+    dict_syn["综合合计"] = stat_total_study + stat_total_reading + stat_total_workout + stat_syn
     # Rename intell
     if "Intell" in dict_syn:
         dict_syn["Intellectual"] += dict_syn.pop("Intell")
@@ -409,7 +505,7 @@ def aggregate_and_show_data(data: ACTIVITY_DAILY_DICT, silent=False, agg_program
     # 我希望先显示「学习合计」
     dict_study = sort_by_value(dict_study)
     dict_study["学习合计"] = stat_total_study
-    dict_study["合计"] = (stat_total_study + stat_total_reading)
+    dict_study["合计"] = stat_total_study + stat_total_reading
 
     dict_reading = sort_by_value(dict_reading)
     dict_workout = sort_by_value(dict_workout)
@@ -435,7 +531,7 @@ def beautify_name(activity: ACTIVITY_NAME) -> str:
 
         for j in range(len(segment)):
             if segment[j].isalpha():
-                segments[i] = segment[:j] + segment[j].upper() + segment[j + 1:]
+                segments[i] = segment[:j] + segment[j].upper() + segment[j + 1 :]
                 break
     name = " ".join(segments)
     if name.lower() in BEAUTIFIED_NAME_MAPPING:
@@ -444,6 +540,7 @@ def beautify_name(activity: ACTIVITY_NAME) -> str:
 
 
 PROJECT_PREFIXES = ["xhs", "readpodcast"]
+
 
 def print_dict(data_dict: ACTIVITY_DAILY_DICT):
     # 2026.4.16 想要展示出 xhs, 128小时24分 (Xhs Dashboard,32小时54分; Xhs Engine,29小时58分;
@@ -483,7 +580,6 @@ def save_weekly_aggregate():
         if not iso_year:
             iso_year = CURRENT_YEAR
 
-
         added_time = input("How much study time?").strip()
         if not added_time:
             continue
@@ -495,12 +591,15 @@ def save_weekly_aggregate():
         total_time.process(added_time)
         week_monday = date.fromisocalendar(iso_year, iso_week, 1)
         week_sunday = date.fromisocalendar(iso_year, iso_week, 7)
-        with open(WEEKLY_AGG_FILE, "a", newline='') as file:
+        with open(WEEKLY_AGG_FILE, "a", newline="") as file:
             writer = csv.writer(file)
-            writer.writerow([iso_week, week_monday, week_sunday, study_time.__str__(), total_time.__str__()])
+            writer.writerow(
+                [iso_week, week_monday, week_sunday, study_time.__str__(), total_time.__str__()]
+            )
+
 
 # 最终Entrypoint
-if __name__ == '__main__':
+if __name__ == "__main__":
     run_daily()
     while True:
         command = input("What's next > ")
@@ -522,5 +621,3 @@ if __name__ == '__main__':
         elif command in ["save_week"]:
             save_weekly_aggregate()
     print("Just keep going, buddy")
-
-
