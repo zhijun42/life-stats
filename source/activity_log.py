@@ -1,6 +1,7 @@
 import collections
 import csv
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from .activity_stats import ACTIVITY_DAILY_DICT, ACTIVITY_NAME, TimeStat, beautify_name
 from .project_paths import DATA_DIR
@@ -25,19 +26,26 @@ def append_activity(day: date, activity: str, duration: TimeStat) -> None:
 
 # 临时用来聚焦显示某些项目的filter
 def skip_activity(activity: ACTIVITY_NAME) -> bool:
-    if not activity.lower().startswith("readpodcast"):
-        return True
+    # if not activity.lower().startswith("readpodcast"):
+    #     return True
     return False
 
 
-def read_all_data(year: int = CURRENT_YEAR, only_incremental=True):
+def read_all_data(
+    year: int = CURRENT_YEAR,
+    only_incremental=True,
+    *,
+    log_file: Path | None = None,
+    apply_activity_filter: bool = True,
+):
     yearly_data = collections.defaultdict(lambda: TimeStat())
     weekly_data = collections.defaultdict(lambda: collections.defaultdict(lambda: TimeStat()))
     monthly_data = collections.defaultdict(lambda: collections.defaultdict(lambda: TimeStat()))
     daily_data: DATA_PER_DAY = collections.defaultdict(lambda: collections.defaultdict(lambda: TimeStat()))
 
-    log_file = get_log_file(year)
-    with open(log_file, newline="") as file:
+    with open(
+        log_file if log_file is not None else get_log_file(year), newline="", encoding="utf-8"
+    ) as file:
         for row in csv.reader(file):
             if not row:
                 continue
@@ -50,7 +58,7 @@ def read_all_data(year: int = CURRENT_YEAR, only_incremental=True):
 
             # 在源头处就美化名字
             activity = beautify_name(activity)
-            if skip_activity(activity):
+            if apply_activity_filter and skip_activity(activity):
                 continue
 
             yearly_data[activity].process(added_time)

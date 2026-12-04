@@ -117,6 +117,12 @@ class ActivityBreakdown(NamedTuple):
     reading: ACTIVITY_DAILY_DICT
     general: ACTIVITY_DAILY_DICT
     workout: ACTIVITY_DAILY_DICT
+    other: ACTIVITY_DAILY_DICT
+    skip: ACTIVITY_DAILY_DICT
+
+    @property
+    def skip_total(self) -> TimeStat:
+        return sum(self.skip.values(), TimeStat())
 
 
 def aggregate_data(data: ACTIVITY_DAILY_DICT, agg_program=False) -> ActivityBreakdown:
@@ -129,21 +135,24 @@ def aggregate_data(data: ACTIVITY_DAILY_DICT, agg_program=False) -> ActivityBrea
     dict_reading = collections.defaultdict(lambda: TimeStat())
     dict_workout = collections.defaultdict(lambda: TimeStat())
     dict_syn = collections.defaultdict(lambda: TimeStat())
+    other = collections.defaultdict(TimeStat)
+    skipped = collections.defaultdict(TimeStat)
     for activity, activity_stat in data.items():
-        # if activity == "运动合计":
-        #     dict_workout["运动合计"] += activity_stat
-        #     dict_syn["运动合计"] += activity_stat
-
         # 不用现成的已有统计，自己再从零计算一遍，不然两级累加逻辑太混乱了
         if activity in SUMMARY_ACTIVITIES:
             continue
-        elif activity in WORKOUT_ACTIVITIES:
+        if activity in SKIP_LIST:
+            skipped[activity] += activity_stat
+            dict_syn[activity] += activity_stat
+            continue
+        if activity in WORKOUT_ACTIVITIES:
             stat_total_workout += activity_stat
             dict_workout[activity] += activity_stat
+            other[activity] += activity_stat
         elif activity in EXTRA_ACTIVITIES:
-            if activity not in SKIP_LIST:
-                stat_syn += activity_stat
+            stat_syn += activity_stat
             dict_syn[activity] += activity_stat
+            other[activity] += activity_stat
         elif activity.startswith("《") or activity.startswith("<"):
             stat_total_reading += activity_stat
             dict_reading[activity] += activity_stat
@@ -167,7 +176,9 @@ def aggregate_data(data: ACTIVITY_DAILY_DICT, agg_program=False) -> ActivityBrea
     dict_syn["综合合计"] = stat_total_study + stat_total_reading + stat_total_workout + stat_syn
     # Rename intell
     if "Intell" in dict_syn:
-        dict_syn["Intellectual"] += dict_syn.pop("Intell")
+        for category in (dict_syn, other, skipped):
+            if "Intell" in category:
+                category["Intellectual"] += category.pop("Intell")
 
     def sort_by_value(x):
         return {k: v for k, v in sorted(x.items(), key=lambda item: item[1], reverse=True)}
@@ -181,4 +192,4 @@ def aggregate_data(data: ACTIVITY_DAILY_DICT, agg_program=False) -> ActivityBrea
     dict_workout = sort_by_value(dict_workout)
     dict_syn = sort_by_value(dict_syn)
 
-    return ActivityBreakdown(dict_study, dict_reading, dict_syn, dict_workout)
+    return ActivityBreakdown(dict_study, dict_reading, dict_syn, dict_workout, other, skipped)

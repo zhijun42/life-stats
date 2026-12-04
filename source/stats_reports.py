@@ -11,7 +11,7 @@ def aggregate_and_show_data(
     stats = aggregate_data(data, agg_program=agg_program)
     if not silent:
         print("*" * 70)
-        for category in stats:
+        for category in (stats.study, stats.reading, stats.general, stats.workout):
             print_dict(category)
     return stats.general, stats.study
 
