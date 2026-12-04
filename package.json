@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "calendar:build": "tsc --project source/calendar/tsconfig.json",
-    "calendar": "npm run calendar:build && uv run --no-project --with-requirements requirements.txt python -m source.calendar_view"
+    "calendar": "npm run calendar:build && uv run --no-project --with-requirements requirements.txt python -m source.calendar_view",
+    "calendar:serve": "npm run calendar:build && uv run --no-project --with-requirements requirements.txt python -m source.calendar_server"
   },
   "devDependencies": {
     "typescript": "7.0.2"
