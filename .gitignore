@@ -6,8 +6,16 @@
 
 .env
 .env.*
+.notion.local.json
 .idea/
 .venv/
+/bin/
+/include/
+/lib/
+/lib64/
+/pyvenv.cfg
 __pycache__/
 .ruff_cache/
 .DS_Store
+.day-status.sqlite3*
+.notion-sync.sqlite3*

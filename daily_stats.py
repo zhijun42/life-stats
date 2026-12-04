@@ -1,11 +1,13 @@
-import pandas as pd
+import argparse
+import collections
 import csv
 import re
+from datetime import date, datetime, timedelta
+from typing import Dict, NamedTuple, Tuple
 
-from datetime import datetime, date, timedelta
-from typing import Dict, Tuple
-import collections
+import pandas as pd
 
+from notion_weekly import NotionError, NotionWeekly, weekly_table_rows
 
 CURRENT_YEAR = 2026
 ALL_YEARS = [2025, 2026]
@@ -13,29 +15,12 @@ DONES = ["", "done", "q", "exit", "quit"]
 
 # 我想要记录，但是不想放到综合合计的总时长里
 SKIP_LIST = [
-    "世界杯直播",
-    "看病",
-    "博物馆",
-    "脱口秀",
-    "社群活动",
-    "观影活动",
-    "播客活动",
-    "人际",
-    "小红书聊天",
-    "微信聊天",
-    "爸妈",
-    "旅行",
-    "日本攻略",
-    "漫画",
-    "美剧",
-    "韩剧",
-    "国产剧",
-    "日漫",
-    "日签",
-    "宝宝视频",
-    "挑房",
-    "搬家",
-]
+    "世界杯直播", "看病", "博物馆", "脱口秀", "社群活动", "观影活动", "播客活动",
+    "人际", "小红书聊天", "微信聊天", "爸妈",
+    "旅行", "日本攻略",
+    "漫画", "美剧", "韩剧", "国产剧", "日漫",
+    "日签", "宝宝视频", "挑房", "搬家",
+]  # fmt: skip
 # 备注：漫画指的是任何漫画原画，包括《鬼灭之刃》《间谍过家家》原画，以及《蓝溪镇》这样的国漫
 # 而「日漫」特指日本动漫动画影视作品
 
@@ -49,88 +34,27 @@ SKIP_LIST = [
 #               专属于intell这个项目的强度。
 # 创业合作：例如为活动撰写反馈和优化建议
 EXTRA_ACTIVITIES = [
-    "帮助朋友",
-    "公益",
-    "证券",
-    "制作视频",
-    "寻找活动",
-    "寻找伙伴",
-    "读长文",
-    "Human Sample",
-    "需求观察",
-    "商业观察",
-    "创业合作",
-    "创业思考",
-    "创业活动",
-    "展会",
-    "峰会活动",
-    "AI活动",
-    "AI游戏",
-    "AI基建",
-    "AI产品",
-    "AI Creator",
-    "AI Builder",
-    "AI线上分享",
-    "AI教学",
-    "日语",
-    "自媒体",
-    "护眼",
-    "肠胃",
-    "打字",
-    "黑客松准备",
-    "运动",
-    "饮食",
-    "健康",
-    "人体",
-    "运动康复",
-    "话剧",
-    "电影",
-    "总结",
-    "写作",
-    "发音",
-    "表达能力",
-    "英语表达",
-    "Intellectual",
-    "Intell",
-    "找工",
-    "BQ",
-    "象棋",
-    "面签",
-    "返美",
-    "驾考",
-] + SKIP_LIST
+    "帮助朋友", "公益", "证券",
+    "制作视频", "寻找活动", "寻找伙伴", "读长文", "Human Sample",
+    "需求观察", "商业观察", "创业合作", "创业思考", "创业活动", "展会", "峰会活动",
+    "AI活动", "AI游戏", "AI基建", "AI产品", "AI Creator", "AI Builder", "AI线上分享", "AI教学",
+    "日语", "自媒体", "护眼", "肠胃", "打字", "黑客松准备",
+    "运动", "饮食", "健康", "人体", "运动康复",
+    "话剧", "电影", "总结", "写作", "发音", "表达能力", "英语表达",
+    "Intellectual", "Intell", "找工", "BQ",
+    "象棋", "面签", "返美", "驾考",
+] + SKIP_LIST  # fmt: skip
 SUMMARY_ACTIVITIES = ["合计", "学习合计", "读书合计", "综合合计"]
 # "运动合计" 排除在外，我希望直接合计运动，而不需要总是从羽毛球、攀岩等单个运动上加总起来
 
 # 尚未想明白的问题：在闲暇的时候研究羽毛球系统训练课程和技术要点，这种动脑思考算作运动么？
 WORKOUT_ACTIVITIES = [
-    "普拉提",
-    "普拉提思考",
-    "匹克球",
-    "滑雪",
-    "滑雪思考",
-    "羽毛球",
-    "羽毛球思考",
-    "攀岩",
-    "攀岩思考",
-    "冲浪",
-    "冲浪思考",
-    "跑步",
-    "篮球",
-    "游泳",
-    "游泳思考",
-    "网球",
-    "骑行",
-    "卡丁车",
-    "轮滑",
-    "气排球",
-    "瑜伽",
-    "拳击",
-    "徒步",
-    "运动",
-    "健身",
-    "运动思考",
-]
+    "普拉提", "普拉提思考", "匹克球", "滑雪", "滑雪思考", "羽毛球", "羽毛球思考",
+    "攀岩", "攀岩思考", "冲浪", "冲浪思考",
+    "跑步", "篮球", "游泳", "游泳思考", "网球", "骑行", "卡丁车", "轮滑",
+    "气排球", "瑜伽", "拳击", "徒步",
+    "运动", "健身", "运动思考",
+]  # fmt: skip
 
 STUDY_ITEM_CHINESE_NAMES = ["企业税", "黑客松", "业务逻辑", "学校水课", "硬件"]
 
@@ -234,20 +158,16 @@ class TimeStat:
 def run_daily():
     today = date.today()
     yesterday = today - timedelta(days=1)
-    yesterday_str = yesterday.strftime("%m.%d")
-
-    user_input = input(f"Using {yesterday_str} or any day").strip()
+    user_input = input(f"Which day? [Enter for {yesterday}] ").strip()
     if not user_input:
-        date_str = yesterday_str
+        log_date = yesterday
     else:
-        date_str = user_input
-
-    date_str = f"{CURRENT_YEAR}.{date_str}"
-    date_obj = datetime.strptime(date_str, "%Y.%m.%d").date()
-    iso_year, iso_week, iso_weekday = date_obj.isocalendar()
+        date_str = f"{today.year}.{user_input}" if user_input.count(".") == 1 else user_input
+        log_date = datetime.strptime(date_str, "%Y.%m.%d").date()
+    iso_year, iso_week, iso_weekday = log_date.isocalendar()
 
     while True:
-        activity_name = input("Which activity?").strip()
+        activity_name = input("Which activity? [Enter to finish] ").strip()
         if activity_name in DONES:
             break
 
@@ -268,23 +188,78 @@ def run_daily():
                 if not activity_name.isascii():
                     activity_name = "《" + activity_name + "》"
 
-        with open(CURRENT_LOG_FILE, "a", newline="") as file:
+        with open(get_log_file(log_date.year), "a", newline="") as file:
             writer = csv.writer(file)
-            writer.writerow(["incremental", date_str, activity_name, time_stat.__str__()])
-    show_weekly_aggregate_and_breakdown(iso_year, iso_week)
+            writer.writerow(["incremental", log_date.strftime("%Y.%m.%d"), activity_name, str(time_stat)])
+
+    has_week_data = show_weekly_aggregate_and_breakdown(iso_year, iso_week)
+    if iso_weekday == 7 and log_date <= today and activity_name in ("", "done") and has_week_data:
+        while True:
+            response = input(f"Sync {iso_year}-W{iso_week:02d} to Notion? [Y/n] ").strip().lower()
+            if response in ("", "y", "yes"):
+                sync_week(iso_year, iso_week)
+                break
+            if response in ("n", "no"):
+                break
+            print("Enter Y to sync or N to skip.")
 
 
-def show_weekly_aggregate_and_breakdown(iso_year: int, iso_week: int):
+def read_week(iso_year: int, iso_week: int) -> tuple[DATA_PER_DAY, ACTIVITY_DAILY_DICT]:
+    monday = date.fromisocalendar(iso_year, iso_week, 1)
+    sunday = date.fromisocalendar(iso_year, iso_week, 7)
+    logs = {}
+    for year in sorted({monday.year, sunday.year}):
+        try:
+            _, logs[year], _, _ = read_all_data(year=year)
+        except FileNotFoundError:
+            logs[year] = {}
+
+    daily_data: DATA_PER_DAY = {}
+    week_total: ACTIVITY_DAILY_DICT = collections.defaultdict(TimeStat)
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        day_key = day.isoformat()
+        activities = logs[day.year].get(day_key)
+        # Year-boundary entries may be duplicated in both CSVs.
+        if activities is None and monday.year != sunday.year:
+            other_year = sunday.year if day.year == monday.year else monday.year
+            activities = logs[other_year].get(day_key)
+        if activities is not None:
+            daily_data[day_key] = activities
+            for name, duration in activities.items():
+                week_total[name] += duration
+    return daily_data, week_total
+
+
+def sync_week(iso_year: int, iso_week: int) -> bool:
+    monday = date.fromisocalendar(iso_year, iso_week, 1)
+    week_key = f"{iso_year}-W{iso_week:02d}"
+
+    try:
+        daily_data, activities = read_week(iso_year, iso_week)
+        if not daily_data:
+            print(f"No activity data for {week_key}.")
+            return False
+        stats = aggregate_data(activities)
+        rows = weekly_table_rows(stats.study, stats.reading, stats.general)
+        notion = NotionWeekly.from_local_settings()
+        action = notion.publish(monday, rows)
+    except (NotionError, ValueError) as error:
+        print(f"Notion sync failed for {week_key}: {error}. Retry with --sync-week {week_key}.")
+        return False
+    print(f"Notion week {week_key}: {action} ({len(rows)} rows).")
+    return True
+
+
+def show_weekly_aggregate_and_breakdown(iso_year: int, iso_week: int) -> bool:
     week_monday = date.fromisocalendar(iso_year, iso_week, 1)
     week_sunday = date.fromisocalendar(iso_year, iso_week, 7)
-    _, daily_data, all_weekly_data, _ = read_all_data()
-    if iso_week not in all_weekly_data:
+    daily_data, data_this_week = read_week(iso_year, iso_week)
+    if not daily_data:
         print("No data for this week!")
-        return
+        return False
 
     print(f"This is your progress so far on [week {iso_week}]: {week_monday} - {week_sunday} !")
-    data_this_week = all_weekly_data[iso_week]
-
     aggregate_and_show_data(data_this_week, agg_program=False)
     for i in range(1, 8):
         date_obj = date.fromisocalendar(iso_year, iso_week, i)
@@ -295,6 +270,7 @@ def show_weekly_aggregate_and_breakdown(iso_year: int, iso_week: int):
         today_total = aggregate_daily_data["综合合计"]
         study_total = daily_study["学习合计"]
         print(f"{i} {str(date_obj)}: {study_total} | {today_total}")
+    return True
 
 
 def rank_daily(limit: int = 20):
@@ -444,12 +420,14 @@ def read_2025_weekly_aggregate():
     return all_weekly_data
 
 
-"Main function of doing the data manipulation "
+class ActivityBreakdown(NamedTuple):
+    study: ACTIVITY_DAILY_DICT
+    reading: ACTIVITY_DAILY_DICT
+    general: ACTIVITY_DAILY_DICT
+    workout: ACTIVITY_DAILY_DICT
 
 
-def aggregate_and_show_data(
-    data: ACTIVITY_DAILY_DICT, silent=False, agg_program=False
-) -> Tuple[Dict[str, TimeStat], Dict[str, TimeStat]]:
+def aggregate_data(data: ACTIVITY_DAILY_DICT, agg_program=False) -> ActivityBreakdown:
     stat_total_study = TimeStat()
     stat_total_reading = TimeStat()
     stat_total_workout = TimeStat()
@@ -511,13 +489,18 @@ def aggregate_and_show_data(
     dict_workout = sort_by_value(dict_workout)
     dict_syn = sort_by_value(dict_syn)
 
+    return ActivityBreakdown(dict_study, dict_reading, dict_syn, dict_workout)
+
+
+def aggregate_and_show_data(
+    data: ACTIVITY_DAILY_DICT, silent=False, agg_program=False
+) -> Tuple[Dict[str, TimeStat], Dict[str, TimeStat]]:
+    stats = aggregate_data(data, agg_program=agg_program)
     if not silent:
         print("*" * 70)
-        print_dict(dict_study)
-        print_dict(dict_reading)
-        print_dict(dict_syn)
-        print_dict(dict_workout)
-    return dict_syn, dict_study
+        for category in stats:
+            print_dict(category)
+    return stats.general, stats.study
 
 
 def beautify_name(activity: ACTIVITY_NAME) -> str:
@@ -598,8 +581,23 @@ def save_weekly_aggregate():
             )
 
 
-# 最终Entrypoint
-if __name__ == "__main__":
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Record and summarize daily activity.")
+    parser.add_argument(
+        "--sync-week", metavar="YYYY-Www", help="Publish an ISO week's recorded activities to Notion."
+    )
+    args = parser.parse_args()
+    if args.sync_week:
+        week_match = re.fullmatch(r"(\d{4})-W(\d{2})", args.sync_week)
+        if not week_match:
+            parser.error("use YYYY-Www, for example 2026-W49")
+        iso_year, iso_week = map(int, week_match.groups())
+        try:
+            date.fromisocalendar(iso_year, iso_week, 1)
+        except ValueError as error:
+            parser.error(str(error))
+        return 0 if sync_week(iso_year, iso_week) else 1
+
     run_daily()
     while True:
         command = input("What's next > ")
@@ -621,3 +619,8 @@ if __name__ == "__main__":
         elif command in ["save_week"]:
             save_weekly_aggregate()
     print("Just keep going, buddy")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
