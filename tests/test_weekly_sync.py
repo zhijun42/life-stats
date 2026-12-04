@@ -9,6 +9,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+import activity_log
 import daily_stats
 import notion_weekly
 from notion_weekly import NotionError, NotionWeekly, cell_text, rich_text, weekly_table_rows
@@ -211,7 +212,8 @@ class DailyEntryTests(TestCase):
                 return Path(directory) / f"activity_log-{year}.csv"
 
             with (
-                patch.object(daily_stats, "get_log_file", log_file),
+                patch.object(activity_log, "get_log_file", log_file),
+                patch.object(activity_log, "skip_activity", return_value=False),
                 patch.object(daily_stats.NotionWeekly, "from_local_settings") as notion,
                 patch("builtins.print"),
             ):
@@ -233,7 +235,7 @@ class DailyEntryTests(TestCase):
                         with patch("builtins.input", side_effect=["2026.1.4", "", *answers]) as sunday:
                             daily_stats.run_daily()
 
-                        self.assertEqual(sunday.call_args.args[0], "Sync 2026-W01 to Notion? [Y/n] ")
+                        self.assertEqual(sunday.call_args.args[0], "Sync 2026 Week 01 to Notion? [Y/n] ")
                         self.assertEqual(sunday.call_count, 2 + len(answers))
                         notion.return_value.publish.assert_called_once()
                         published_monday, rows = notion.return_value.publish.call_args.args

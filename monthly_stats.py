@@ -1,10 +1,12 @@
-from daily_stats import TimeStat, ACTIVITY_DAILY_DICT, aggregate_and_show_data, beautify_name
-
+import collections
 import csv
 import os
 from pathlib import Path
+
 import pandas as pd
-import collections
+
+from activity_stats import ACTIVITY_DAILY_DICT, TimeStat, beautify_name
+from stats_reports import aggregate_and_show_data
 
 MONTH = input("What's the month??")
 FILE_PATH = str(Path.home() / "Desktop" / MONTH)
