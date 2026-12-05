@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  scrollbar-width: none;
   --background: #f4f3ec;
   --paper: #fcfbf6;
   --text: #222a25;
@@ -43,7 +44,8 @@ h1, h2, p { margin: 0; }
   --calendar-layout-width: calc(var(--calendar-width) + var(--week-average-width));
   max-width: 2200px;
   margin: 0 auto;
-  padding: clamp(12px, 3vw, 42px);
+  padding-block: clamp(12px, 2dvh, 20px);
+  padding-inline: clamp(12px, 3vw, 42px);
 }
 .page[data-week-averages] { --week-average-width: var(--week-average-width-setting, 104px); }
 .page:not([data-week-averages]) .week-average-resizer { display: none; }
@@ -58,7 +60,7 @@ h1, h2, p { margin: 0; }
   justify-content: space-between;
   align-items: flex-end;
   gap: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .month-heading {
