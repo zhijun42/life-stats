@@ -15,15 +15,19 @@
         <div id="month-totals" class="month-totals" role="group" aria-label="本月累计时长">
           <button type="button" class="month-stat" data-category="study">
             <span class="month-stat-label">学习</span><span class="month-value" id="month-study"></span>
+            <span class="month-average"></span>
           </button>
           <button type="button" class="month-stat" data-category="reading">
             <span class="month-stat-label">阅读</span><span class="month-value" id="month-reading"></span>
+            <span class="month-average"></span>
           </button>
           <button type="button" class="month-stat" data-category="total">
             <span class="month-stat-label">综合</span><span class="month-value" id="month-total"></span>
+            <span class="month-average"></span>
           </button>
           <button type="button" class="month-stat" data-category="skip">
             <span class="month-stat-label">SKIP</span><span class="month-value" id="month-skip"></span>
+            <span class="month-average"></span>
           </button>
         </div>
         <p id="month-stats-message" class="month-stats-message" hidden>有未归类活动</p>
@@ -44,6 +48,7 @@
         <div class="calendar-sheet">
           <div class="weekdays" aria-hidden="true">
             <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            <span id="week-average-heading" class="week-average-heading" hidden>周内日均</span>
           </div>
           <div class="month-body">
             <div id="month-grid" class="month-grid"></div>

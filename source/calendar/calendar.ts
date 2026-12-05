@@ -14,17 +14,32 @@
 
   interface CalendarDay extends ActivityStatistics, CalendarDiaryText {}
 
+  interface PeriodAverages {
+    study: string;
+    reading: string;
+    total: string;
+    skip: string;
+    recorded_days: number;
+  }
+
+  interface WeekAverages extends PeriodAverages {
+    start: string;
+    end: string;
+  }
+
   interface MonthStatistics {
     study: ActivityStatistics;
     reading: ActivityStatistics;
     total: string;
     other: ActivityStatistics;
     skip: ActivityStatistics;
+    averages: PeriodAverages;
   }
 
   interface CalendarData {
     days: Record<string, CalendarDay>;
     months: Record<string, MonthStatistics | null>;
+    weeks: Record<string, Record<string, WeekAverages>>;
   }
 
   const monthTitle = document.getElementById("month-title")!;
@@ -33,16 +48,19 @@
     category: button.dataset.category as MonthCategory,
     label: button.querySelector(".month-stat-label")!.textContent!,
     value: button.querySelector(".month-value")!,
+    average: button.querySelector<HTMLElement>(".month-average")!,
   }));
   const monthStatsMessage = document.getElementById("month-stats-message")!;
   const grid = document.getElementById("month-grid")!;
   const calendar = grid.closest<HTMLElement>(".calendar")!;
+  const page = calendar.closest<HTMLElement>(".page")!;
+  const weekAverageHeading = document.getElementById("week-average-heading")!;
   const popover = document.getElementById("day-popover")!;
   const detailsTitle = document.getElementById("day-title")!;
   const details = document.getElementById("day-content")!;
   const textButton = document.getElementById("show-text")!;
   const timeButton = document.getElementById("show-time")!;
-  const { days: records, months }: CalendarData = JSON.parse(
+  const { days: records, months, weeks }: CalendarData = JSON.parse(
     document.getElementById("calendar-data")!.textContent!,
   );
   const emptyDay: CalendarDay = {
@@ -329,6 +347,31 @@
     return button;
   }
 
+  function averageCoverage(averages: PeriodAverages): string {
+    return `按 ${averages.recorded_days} 个有记录的日期计算`;
+  }
+
+  function weekAverage(averages: WeekAverages | undefined): HTMLElement {
+    const line = textElement("div", "", "week-averages");
+    line.setAttribute("role", "group");
+    if (!averages) {
+      line.title = "暂无周统计";
+      line.setAttribute("aria-label", line.title);
+      line.append(textElement("span", "—", ""));
+      return line;
+    }
+    const period = averages.start === averages.end ? averages.start : `${averages.start} 至 ${averages.end}`;
+    line.title = `${period}，${averageCoverage(averages)}`;
+    const spoken = monthButtons.map(({ category, label }) => `${label} ${averages[category]}`);
+    line.setAttribute("aria-label", ["周内日均", line.title, ...spoken].join("，"));
+    for (const { category } of monthButtons) {
+      const value = textElement("span", averages[category], "");
+      value.dataset.category = category;
+      line.append(value);
+    }
+    return line;
+  }
+
   function renderMonth(): void {
     editor?.finishEditing();
     const year = month.getUTCFullYear();
@@ -340,15 +383,25 @@
     timeButton.setAttribute("aria-pressed", String(view === "time"));
     monthTitle.textContent = monthFormatter.format(month).toUpperCase();
     const totals = months[monthKey];
-    for (const { button, category, value } of monthButtons) {
+    for (const { button, category, value, average } of monthButtons) {
       const statistic = totals?.[category];
       value.textContent = typeof statistic === "string" ? statistic : (statistic?.total ?? "—");
+      const averageValue = totals?.averages[category];
+      average.textContent = averageValue ? `日均 ${averageValue}` : "日均 —";
+      average.title = totals?.averages ? averageCoverage(totals.averages) : "暂无日均";
       button.disabled = statistic === undefined;
     }
     monthStatsMessage.hidden = totals !== null;
     const leading = (month.getUTCDay() + 6) % 7;
     const days = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
     const totalCells = Math.ceil((leading + days) / 7) * 7;
+    const weekStarts = Array.from({ length: totalCells / 7 }, (_, week) =>
+      new Date(Date.UTC(year, monthIndex, 1 - leading + 7 * week)),
+    );
+    const monthWeeks = weeks[monthKey];
+    const showWeeklyAverages = view === "time" && monthWeeks !== undefined;
+    page.toggleAttribute("data-week-averages", showWeeklyAverages);
+    weekAverageHeading.hidden = !showWeeklyAverages;
     const cells = document.createDocumentFragment();
     let week: HTMLElement;
     for (let index = 0; index < totalCells; index++) {
@@ -364,6 +417,9 @@
         padding.className = "day-padding";
         padding.setAttribute("aria-hidden", "true");
         week!.append(padding);
+      }
+      if (showWeeklyAverages && index % 7 === 6) {
+        week!.append(weekAverage(monthWeeks[dateKey(weekStarts[Math.floor(index / 7)])]));
       }
     }
     hidePopover();

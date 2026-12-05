@@ -7,11 +7,78 @@ from unittest import TestCase
 from unittest.mock import patch
 from urllib.request import urlopen
 
+from source.activity_stats import TimeStat
 from source.calendar_server import make_server
-from source.calendar_view import load_calendar, render_calendar, write_calendar
+from source.calendar_view import (
+    average_duration,
+    load_calendar,
+    monthly_statistics,
+    render_calendar,
+    weekly_averages,
+    write_calendar,
+)
 
 
 class CalendarViewTests(TestCase):
+    def test_week_averages_use_only_recorded_days_in_the_visible_month(self):
+        data = {
+            "2026-11-30": {"Engineering": TimeStat(minutes=101), "微信聊天": TimeStat(minutes=14)},
+            "2026-12-01": {"《测试书》": TimeStat(minutes=42)},
+            "2026-12-06": {"攀岩": TimeStat(minutes=21)},
+            "2026-12-07": {"Engineering": TimeStat(minutes=200)},
+        }
+        weeks = weekly_averages(data)
+        self.assertEqual(
+            weeks["2026-11"],
+            {
+                "2026-11-30": {
+                    "study": "1小时41分",
+                    "reading": "0分",
+                    "total": "1小时41分",
+                    "skip": "14分",
+                    "recorded_days": 1,
+                    "start": "2026-11-30",
+                    "end": "2026-11-30",
+                },
+            },
+        )
+        self.assertEqual(list(weeks["2026-12"]), ["2026-11-30", "2026-12-07"])
+        self.assertEqual(
+            weeks["2026-12"]["2026-11-30"],
+            {
+                "study": "0分",
+                "reading": "21分",
+                "total": "32分",
+                "skip": "0分",
+                "recorded_days": 2,
+                "start": "2026-12-01",
+                "end": "2026-12-06",
+            },
+        )
+
+    def test_monthly_averages_round_using_the_number_of_recorded_days(self):
+        data = {
+            "2026-11-30": {"Engineering": TimeStat(hours=2)},
+            "2026-12-01": {"Engineering": TimeStat(hours=1), "《测试书》": TimeStat(minutes=19)},
+            "2026-12-02": {"Engineering": TimeStat(minutes=20), "《测试书》": TimeStat(minutes=16)},
+            "2026-12-03": {"Engineering": TimeStat(minutes=20), "看病": TimeStat(minutes=9)},
+            "2026-12-04": {"Engineering": TimeStat(minutes=42), "攀岩": TimeStat(minutes=30)},
+            "2026-12-05": {},
+        }
+        month = monthly_statistics(data)["2026-12"]
+        self.assertIsNotNone(month)
+        self.assertEqual(
+            month["averages"],
+            {
+                "study": "36分",
+                "reading": "9分",
+                "total": "52分",
+                "skip": "2分",
+                "recorded_days": 4,
+            },
+        )
+        self.assertEqual(average_duration(TimeStat(minutes=5), 2), "3分")
+
     def test_http_refresh_uses_cached_page_until_csv_changes(self):
         with TemporaryDirectory() as directory:
             data_dir = Path(directory)
@@ -143,6 +210,13 @@ class CalendarViewTests(TestCase):
                         {"name": "搬家", "duration": "1小时10分"},
                         {"name": "人际", "duration": "50分"},
                     ],
+                },
+                "averages": {
+                    "study": "10分",
+                    "reading": "15分",
+                    "total": "50分",
+                    "skip": "1小时",
+                    "recorded_days": 2,
                 },
             },
         )

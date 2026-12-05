@@ -1,12 +1,20 @@
 import json
 import re
+from calendar import monthrange
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TypedDict
 
 from .activity_log import DATA_PER_DAY, read_all_data
-from .activity_stats import ACTIVITY_DAILY_DICT, SUMMARY_ACTIVITIES, TimeStat, aggregate_data
+from .activity_stats import (
+    ACTIVITY_DAILY_DICT,
+    SUMMARY_ACTIVITIES,
+    ActivityBreakdown,
+    TimeStat,
+    aggregate_data,
+)
 from .calendar_diary import DiaryText, read_diary
 from .project_paths import DATA_DIR
 
@@ -28,17 +36,32 @@ class CalendarDay(ActivityStatistics, DiaryText):
     pass
 
 
+class PeriodAverages(TypedDict):
+    study: str
+    reading: str
+    total: str
+    skip: str
+    recorded_days: int
+
+
+class WeekAverages(PeriodAverages):
+    start: str
+    end: str
+
+
 class MonthStatistics(TypedDict):
     study: ActivityStatistics
     reading: ActivityStatistics
     total: str
     other: ActivityStatistics
     skip: ActivityStatistics
+    averages: PeriodAverages
 
 
 class CalendarData(TypedDict):
     days: dict[str, CalendarDay]
     months: dict[str, MonthStatistics | None]
+    weeks: dict[str, dict[str, WeekAverages]]
 
 
 def read_calendar_activities(data_dir: Path) -> DATA_PER_DAY:
@@ -72,15 +95,49 @@ def activity_statistics(
     }
 
 
-def monthly_statistics(daily: DATA_PER_DAY) -> dict[str, MonthStatistics | None]:
-    by_month: dict[str, ACTIVITY_DAILY_DICT] = defaultdict(lambda: defaultdict(TimeStat))
-    for day, activities in daily.items():
-        month = by_month[day[:7]]
-        for name, duration in activities.items():
-            month[name] += duration
+def period_activities(daily: DATA_PER_DAY, start: date, end: date) -> tuple[ACTIVITY_DAILY_DICT, int]:
+    activities: ACTIVITY_DAILY_DICT = defaultdict(TimeStat)
+    recorded_days = 0
+    for offset in range((end - start).days + 1):
+        day_data = daily.get((start + timedelta(days=offset)).isoformat())
+        if day_data:
+            recorded_days += 1
+            for name, duration in day_data.items():
+                activities[name] += duration
+    return activities, recorded_days
 
+
+def average_duration(duration: TimeStat, recorded_days: int) -> str:
+    minutes = duration.hours * 60 + duration.minutes
+    average_minutes = (minutes + recorded_days // 2) // recorded_days
+    if average_minutes == 0:
+        return "0分"
+    hours, remaining = divmod(average_minutes, 60)
+    return str(TimeStat(hours, remaining))
+
+
+def period_averages(stats: ActivityBreakdown, recorded_days: int) -> PeriodAverages:
+    return {
+        "study": average_duration(stats.study["学习合计"], recorded_days),
+        "reading": average_duration(stats.reading["读书合计"], recorded_days),
+        "total": average_duration(stats.general["综合合计"], recorded_days),
+        "skip": average_duration(stats.skip_total, recorded_days),
+        "recorded_days": recorded_days,
+    }
+
+
+def month_bounds(month: str) -> tuple[date, date]:
+    start = date.fromisoformat(f"{month}-01")
+    return start, start.replace(day=monthrange(start.year, start.month)[1])
+
+
+def monthly_statistics(daily: DATA_PER_DAY) -> dict[str, MonthStatistics | None]:
     totals: dict[str, MonthStatistics | None] = {}
-    for month, activities in by_month.items():
+    for month in sorted({day[:7] for day in daily}):
+        start, end = month_bounds(month)
+        activities, recorded_days = period_activities(daily, start, end)
+        if not recorded_days:
+            continue
         try:
             result = aggregate_data(activities, agg_program=True)
         except ValueError:
@@ -93,8 +150,36 @@ def monthly_statistics(daily: DATA_PER_DAY) -> dict[str, MonthStatistics | None]
                 "total": str(result.general["综合合计"]),
                 "other": activity_statistics(result.other),
                 "skip": activity_statistics(result.skip, result.skip_total),
+                "averages": period_averages(result, recorded_days),
             }
     return totals
+
+
+def weekly_averages(daily: DATA_PER_DAY) -> dict[str, dict[str, WeekAverages]]:
+    months: dict[str, dict[str, WeekAverages]] = {}
+    for month in sorted({day[:7] for day in daily}):
+        start, end = month_bounds(month)
+        first_monday = start - timedelta(days=start.weekday())
+        weeks: dict[str, WeekAverages] = {}
+        for offset in range(0, (end - first_monday).days + 1, 7):
+            monday = first_monday + timedelta(days=offset)
+            week_start = max(monday, start)
+            week_end = min(monday + timedelta(days=6), end)
+            activities, recorded_days = period_activities(daily, week_start, week_end)
+            if not recorded_days:
+                continue
+            try:
+                result = aggregate_data(activities)
+            except ValueError:
+                continue
+            weeks[monday.isoformat()] = {
+                **period_averages(result, recorded_days),
+                "start": week_start.isoformat(),
+                "end": week_end.isoformat(),
+            }
+        if weeks:
+            months[month] = weeks
+    return months
 
 
 def load_calendar(data_dir: Path) -> CalendarData:
@@ -107,7 +192,11 @@ def load_calendar(data_dir: Path) -> CalendarData:
         }
         for day in sorted(notes.keys() | daily.keys())
     }
-    return {"days": days, "months": monthly_statistics(daily)}
+    return {
+        "days": days,
+        "months": monthly_statistics(daily),
+        "weeks": weekly_averages(daily),
+    }
 
 
 def calendar_assets(data_dir: Path) -> tuple[Path, ...]:
